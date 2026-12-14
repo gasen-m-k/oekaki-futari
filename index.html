@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ふたりのお絵かき当てっこ</title>
 <meta name="theme-color" content="#1f4d2b">
+<meta http-equiv="Cache-Control" content="no-cache">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
@@ -128,7 +129,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     <button class="main" id="btnStart" style="width:100%;margin-top:12px">スタート</button>
   </div>
 
-  <p class="note" style="color:#cfe6c4">Wi-Fiでもモバイル回線でも遊べます（中継サーバー経由）。</p>
+  <p class="note" style="color:#cfe6c4">Wi-Fiでもモバイル回線でも遊べます（中継サーバー経由）。<br>バージョン 2　※2台とも同じバージョンで遊んでね</p>
 </div>
 
 <!-- ===== ゲーム ===== -->
@@ -192,8 +193,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <div class="banner hide" id="warn" style="background:#b8860b"><span id="warnTxt"></span></div>
 <div class="banner hide" id="banner"><span id="bannerTxt"></span><button id="btnBannerOk">ロビーへ</button></div>
 
-<script src="words.js"></script>
-<script src="mqtt.min.js"></script>
+<script src="words.js?v=2"></script>
+<script src="mqtt.min.js?v=2"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
