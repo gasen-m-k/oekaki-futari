@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>ふたりのお絵かき当てっこ</title>
+<meta name="theme-color" content="#1f4d2b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<style>
+:root{--g:#1f4d2b;--g2:#2f6b3c;--leaf:#e6f2d8;--paper:#fffdf6;--wood:#c89b62;--ink:#22301f;--acc:#ff7a45;--bad:#c9363e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--g);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:hidden;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px;background:#fff;font-weight:800}
+button.main{background:var(--acc);color:#fff;font-size:18px;min-height:52px}
+button.sub{background:var(--leaf);color:var(--g)}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd400;outline-offset:2px}
+input,select,textarea{border:2px solid #cfdcc2;border-radius:12px;padding:10px 12px;font-size:16px;background:#fff;width:100%}
+.wrap{max-width:560px;margin:0 auto;padding:12px}
+.hide{display:none!important}
+h1{color:#fff;font-size:34px;line-height:1.1;margin:18px 0 6px;font-weight:800}
+.lead{color:#cfe6c4;margin:0 0 16px}
+.card{background:var(--paper);border-radius:20px;padding:16px;margin-bottom:12px}
+.card h2{font-size:18px;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+.modes{display:grid;gap:8px}
+.mode{display:flex;gap:10px;align-items:flex-start;border:2px solid #dfe8d5;border-radius:14px;padding:10px;background:#fff}
+.mode input{width:auto;margin-top:4px}
+.mode b{display:block}.mode small{color:#5d6b57}
+.code{font-size:44px;letter-spacing:.2em;font-weight:800;text-align:center;color:var(--g);margin:6px 0}
+.note{font-size:13px;color:#5d6b57;margin:6px 0 0}
+.status{font-weight:800;color:var(--g2)}
+/* game */
+#game{max-width:640px;margin:0 auto;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:100%}
+.bar{display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:800;gap:8px}
+.sc{display:flex;gap:6px}
+.sc span{background:rgba(255,255,255,.14);padding:2px 10px;border-radius:999px;font-size:14px;white-space:nowrap}
+.sc span.dr{background:var(--acc)}
+.timer{height:10px;background:rgba(255,255,255,.2);border-radius:99px;overflow:hidden}
+.timer i{display:block;height:100%;background:#ffd400;width:100%;transition:width .25s linear}
+.timer.low i{background:var(--acc)}
+.topic{background:var(--paper);border-radius:14px;padding:8px 12px;font-weight:800;font-size:20px;text-align:center;letter-spacing:.06em}
+.topic small{font-size:13px;color:#5d6b57;letter-spacing:0;font-weight:500}
+.cv{position:relative;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 0 rgba(0,0,0,.25);aspect-ratio:1/1;width:100%}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.tray{background:var(--wood);border-radius:14px;padding:8px;display:grid;gap:8px}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tools button{flex:1;min-width:56px;padding:0 6px;font-size:14px;background:#f6e7d2}
+.tools button.on{background:var(--g);color:#fff}
+.sizes{display:flex;gap:6px;align-items:center}
+.sizes button{flex:1;padding:0;background:#f6e7d2;display:grid;place-items:center}
+.sizes button.on{background:var(--g)}
+.sizes button i{display:block;border-radius:50%;background:#333}
+.sizes button.on i{background:#fff}
+.colors{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}
+.colors button{min-height:30px;padding:0;border-radius:8px 8px 3px 3px;border:2px solid rgba(0,0,0,.18);position:relative}
+.colors button.on{outline:3px solid #fff;outline-offset:1px;transform:translateY(-3px)}
+.guess{display:flex;gap:8px}
+.guess input{flex:1}
+.log{background:rgba(255,255,255,.1);border-radius:12px;padding:6px 10px;max-height:150px;overflow:auto;color:#fff;font-size:15px}
+.log div{padding:2px 0;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.log .ok{color:#ffd400;font-weight:800}
+.log button{min-height:32px;font-size:12px;padding:0 10px;background:var(--leaf);color:var(--g)}
+.wait{color:#cfe6c4;text-align:center;font-size:14px}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(10,30,15,.72);display:grid;place-items:center;padding:16px;z-index:10}
+.modal .card{width:min(460px,100%);max-height:90vh;overflow:auto;text-align:center}
+.picks{display:grid;gap:8px;margin:10px 0}
+.picks button{font-size:22px;min-height:58px;background:var(--leaf);color:var(--g)}
+.big{font-size:30px;font-weight:800;color:var(--g);margin:4px 0}
+.pts{font-size:18px}
+.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}
+.gal figure{margin:0;background:#fff;border-radius:12px;padding:6px;font-size:13px}
+.gal img{width:100%;border-radius:8px;display:block;border:1px solid #eee}
+.gal a{display:block;font-size:12px;color:var(--g2)}
+.banner{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));background:var(--bad);color:#fff;border-radius:12px;padding:10px 14px;z-index:20;font-weight:800;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.banner button{min-height:36px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===== ロビー ===== -->
+<div id="lobby" class="wrap">
+  <h1>ふたりのお絵かき当てっこ</h1>
+  <p class="lead">ひとりが描いて、もうひとりが当てる。早く当てるほど高得点。</p>
+
+  <div class="card">
+    <h2>なまえ</h2>
+    <input id="myName" maxlength="10" placeholder="例：まさや">
+  </div>
+
+  <div class="card" id="startBox">
+    <h2>部屋をつくる／入る</h2>
+    <div class="row">
+      <button class="main" id="btnHost">部屋をつくる</button>
+    </div>
+    <p class="note">片方が「部屋をつくる」、もう片方が4けたの番号で入ります。</p>
+    <div class="row" style="margin-top:12px">
+      <input id="joinCode" inputmode="numeric" maxlength="4" placeholder="4けたの番号">
+      <button class="sub" id="btnJoin" style="flex:0 0 auto">入る</button>
+    </div>
+  </div>
+
+  <div class="card hide" id="roomBox">
+    <h2>部屋番号</h2>
+    <div class="code" id="roomCode">----</div>
+    <p class="status" id="roomStatus">接続の準備中…</p>
+  </div>
+
+  <div class="card hide" id="setBox">
+    <h2>ルール <small id="setWho" class="note"></small></h2>
+    <div class="modes" id="modeList"></div>
+    <div class="row" style="margin-top:10px">
+      <label>制限時間<select id="optTime"><option value="60">60秒</option><option value="90" selected>90秒</option><option value="120">120秒</option></select></label>
+      <label>ラウンド<select id="optRounds"><option value="4">4（各2回）</option><option value="6" selected>6（各3回）</option><option value="10">10（各5回）</option></select></label>
+    </div>
+    <details style="margin-top:10px">
+      <summary>じぶんたちのお題を足す</summary>
+      <textarea id="optExtra" rows="4" placeholder="1行に1つ。読みがあれば「表示/よみ」&#10;例：ぼうしの猫/ぼうしのねこ"></textarea>
+      <p class="note">どのモードにも混ぜて出題されます（この端末に保存）。</p>
+    </details>
+    <button class="main" id="btnStart" style="width:100%;margin-top:12px">スタート</button>
+  </div>
+
+  <p class="note" style="color:#cfe6c4">通信は2台を直接つなぎます。同じWi-Fiだといちばん安定します。</p>
+</div>
+
+<!-- ===== ゲーム ===== -->
+<div id="game" class="hide">
+  <div class="bar">
+    <span id="roundLbl">1 / 6</span>
+    <span class="sc" id="scores"></span>
+  </div>
+  <div class="timer" id="timer"><i id="timerBar"></i></div>
+  <div class="topic" id="topic">…</div>
+  <div class="cv"><canvas id="cv" width="720" height="720"></canvas></div>
+
+  <div id="drawUI" class="tray hide">
+    <div class="tools" id="tools"></div>
+    <div class="sizes" id="sizes"></div>
+    <div class="colors" id="colors"></div>
+  </div>
+
+  <div id="guessUI" class="hide">
+    <form class="guess" id="guessForm">
+      <input id="guessIn" autocomplete="off" placeholder="こたえを入力（ひらがなでOK）">
+      <button class="main" style="min-height:44px">送る</button>
+    </form>
+  </div>
+
+  <div class="log" id="log"></div>
+  <div class="row" id="drawerBtns">
+    <button class="sub hide" id="btnPass">ギブアップ</button>
+  </div>
+</div>
+
+<!-- ===== モーダル ===== -->
+<div class="modal hide" id="mPick"><div class="card">
+  <h2>お題をえらんでね</h2>
+  <div class="picks" id="picks"></div>
+  <button class="sub" id="btnReroll" style="width:100%">ほかのお題にする</button>
+  <details style="margin-top:10px;text-align:left">
+    <summary>フリー：じぶんでお題を書く</summary>
+    <div class="guess" style="margin-top:8px"><input id="freeIn" maxlength="20" placeholder="例：寝ぼけた猫"><button class="main" id="btnFree" style="min-height:44px">これで描く</button></div>
+    <input id="freeRead" maxlength="30" placeholder="よみ（ひらがな・任意）" style="margin-top:6px">
+  </details>
+</div></div>
+
+<div class="modal hide" id="mResult"><div class="card">
+  <div id="resHead" class="pts"></div>
+  <div class="big" id="resAns"></div>
+  <img id="resImg" alt="" style="width:70%;border-radius:12px;border:1px solid #eee">
+  <div class="pts" id="resPts"></div>
+  <button class="main" id="btnNext" style="width:100%;margin-top:10px">つぎへ</button>
+</div></div>
+
+<div class="modal hide" id="mFinal"><div class="card" style="width:min(640px,100%)">
+  <h2>けっか</h2>
+  <div class="big" id="finWin"></div>
+  <div class="pts" id="finSc"></div>
+  <div class="gal" id="gal"></div>
+  <p class="note">絵を長押しで保存できます。</p>
+  <button class="main" id="btnAgain" style="width:100%;margin-top:10px">もう一回</button>
+</div></div>
+
+<div class="banner hide" id="banner"><span id="bannerTxt"></span><button id="btnBannerOk">ロビーへ</button></div>
+
+<script src="words.js"></script>
+<script src="peerjs.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const PREFIX = 'oekaki-futari-v1-';
+const LOCAL = location.hash === '#local'; // 同じブラウザの2タブでテストする用
+
+/* ---------- 保存 ---------- */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem('of_'+k); return v==null?d:JSON.parse(v) }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem('of_'+k, JSON.stringify(v)) }catch(e){} }
+};
+$('myName').value = store.get('name', '');
+$('optExtra').value = store.get('extra', '');
+$('myName').oninput = () => store.set('name', $('myName').value.trim());
+$('optExtra').oninput = () => store.set('extra', $('optExtra').value);
+
+/* ---------- お題 ---------- */
+function parseList(txt){
+  return txt.split(/[\s　]+|\n/).map(s=>s.trim()).filter(Boolean).map(s=>{
+    const p = s.split('/'); return { disp:p[0], reads:p };
+  });
+}
+function parseExtra(txt){
+  return txt.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{ const p=s.split('/'); return {disp:p[0], reads:p}; });
+}
+function norm(s){
+  return (s||'').normalize('NFKC').toLowerCase()
+    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0)-0x60))
+    .replace(/[\s　・、。！？!?.,〜~「」]/g,'');
+}
+function reading(w){ // ヒント用：かなの読み
+  const k = w.reads.find(r => /^[぀-ヿー]+$/.test(r)) || w.reads[w.reads.length-1];
+  return norm(k);
+}
+
+const MODES = Object.entries(window.WORDS).map(([id,m])=>({id, ...m, words: parseList(m.list)}));
+MODES.push({id:'mix', name:'ミックス', desc:'ぜんぶのお題からランダム', words: MODES.flatMap(m=>m.words)});
+$('modeList').innerHTML = MODES.map((m,i)=>`<label class="mode"><input type="radio" name="mode" value="${m.id}" ${i===0?'checked':''}><span><b>${m.name}</b><small>${m.desc}・${m.words.length}語</small></span></label>`).join('');
+
+/* ---------- 通信 ---------- */
+let peer=null, conn=null, bc=null, role=null, connected=false;
+const ICE = {iceServers:[
+  {urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},
+  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
+  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}
+]};
+function send(o){
+  if(LOCAL){ bc && bc.postMessage({from:role, o}); return; }
+  if(conn && conn.open) conn.send(o);
+}
+function code4(){ return String(Math.floor(1000+Math.random()*9000)); }
+
+function host(){
+  role='host';
+  const code = code4();
+  showRoom(code, '相手を待っています…');
+  if(LOCAL){ bc = new BroadcastChannel('of'+code); bc.onmessage = e => { if(e.data.from!==role) onMsg(e.data.o); }; return; }
+  if(!window.Peer){ return fail('通信ライブラリが読み込めませんでした。電波を確認して再読み込みしてください。'); }
+  peer = new Peer(PREFIX+code, {config:ICE, debug:0});
+  peer.on('error', err => {
+    if(err.type==='unavailable-id'){ peer.destroy(); host(); return; }
+    if(!connected) $('roomStatus').textContent='接続エラー：'+err.type+'（再読み込みしてね）';
+  });
+  peer.on('connection', c => { if(conn && conn.open){ c.close(); return; } conn=c; wire(); });
+}
+function join(code){
+  role='guest';
+  showRoom(code, '部屋に接続中…');
+  if(LOCAL){ bc = new BroadcastChannel('of'+code); bc.onmessage = e => { if(e.data.from!==role) onMsg(e.data.o); }; send({t:'hello', name:myName()}); return; }
+  if(!window.Peer){ return fail('通信ライブラリが読み込めませんでした。'); }
+  peer = new Peer({config:ICE, debug:0});
+  peer.on('open', () => { conn = peer.connect(PREFIX+code, {reliable:true}); wire(); });
+  peer.on('error', err => {
+    $('roomStatus').textContent = err.type==='peer-unavailable' ? 'その番号の部屋が見つかりません。番号を確認してね。' : '接続エラー：'+err.type;
+  });
+  setTimeout(()=>{ if(!connected) $('roomStatus').textContent += '（つながらない時は同じWi-Fiで試してね）'; }, 12000);
+}
+function wire(){
+  conn.on('open', () => { if(role==='guest') send({t:'hello', name:myName()}); });
+  conn.on('data', onMsg);
+  conn.on('close', () => { if(connected) fail('相手との接続が切れました'); });
+  conn.on('error', () => {});
+}
+function fail(t){ $('bannerTxt').textContent=t; $('banner').classList.remove('hide'); }
+$('btnBannerOk').onclick = () => location.reload();
+
+function showRoom(code, st){
+  $('startBox').classList.add('hide'); $('roomBox').classList.remove('hide');
+  $('roomCode').textContent = code; $('roomStatus').textContent = st;
+}
+const myName = () => $('myName').value.trim() || (role==='host'?'ホスト':'ゲスト');
+
+$('btnHost').onclick = () => host();
+$('btnJoin').onclick = () => { const c=$('joinCode').value.replace(/\D/g,''); if(c.length===4) join(c); else $('joinCode').focus(); };
+
+/* ---------- ゲーム状態 ---------- */
+const S = { names:{host:'',guest:''}, set:null, r:0, sc:{host:0,guest:0}, used:new Set(), gal:[], phase:'lobby',
+  ans:null, len:0, limit:90, t0:0, timer:null, hint1:'', ended:false };
+const other = r => r==='host'?'guest':'host';
+const drawerOf = r => r%2===0 ? 'host' : 'guest';
+const iDraw = () => drawerOf(S.r)===role;
+
+function onMsg(m){
+  switch(m.t){
+    case 'hello': // host が受ける
+      if(role!=='host') return;
+      connected=true; S.names.guest=m.name; S.names.host=myName();
+      send({t:'welcome', name:myName()});
+      $('roomStatus').textContent = m.name+' さんが入りました！';
+      $('setBox').classList.remove('hide'); $('setWho').textContent='';
+      break;
+    case 'welcome':
+      connected=true; S.names.host=m.name; S.names.guest=myName();
+      $('roomStatus').textContent = m.name+' さんの部屋に入りました。スタートを待ってね';
+      break;
+    case 'start': startGame(m.set); break;
+    case 'go': roundGo(m); break;
+    case 'hint': S.hint1=m.c; renderTopic(); break;
+    case 'guess': if(iDraw()) judge(m.text); break;
+    case 'glog': addLog(m.text, m.ok, false); break;
+    case 'end': roundEnd(m); break;
+    case 'next': if(m.r===S.r+1 || (m.r===0 && S.phase==='final')) nextRound(m.r); break;
+    default: if(m.t && m.t[0]==='d') applyRemote(m);
+  }
+}
+
+$('btnStart').onclick = () => {
+  const mode = document.querySelector('input[name=mode]:checked').value;
+  const set = { mode, time:+$('optTime').value, rounds:+$('optRounds').value, extra: parseExtra($('optExtra').value), names:S.names };
+  send({t:'start', set}); startGame(set);
+};
+
+function pool(){
+  const m = MODES.find(x=>x.id===S.set.mode) || MODES[0];
+  return m.words.concat(S.set.extra||[]);
+}
+function startGame(set){
+  S.set=set; S.names=set.names; S.r=0; S.sc={host:0,guest:0}; S.used=new Set(); S.gal=[]; S.limit=set.time;
+  $('lobby').classList.add('hide'); $('game').classList.remove('hide');
+  $('mFinal').classList.add('hide');
+  startRound();
+}
+function startRound(){
+  S.phase='pick'; S.ans=null; S.len=0; S.hint1=''; S.ended=false;
+  clearInterval(S.timer); $('timerBar').style.width='100%'; $('timer').classList.remove('low');
+  ops.length=0; redraw(); $('log').innerHTML='';
+  $('mResult').classList.add('hide');
+  $('roundLbl').textContent = `${S.r+1} / ${S.set.rounds}`;
+  renderScores();
+  const d = iDraw();
+  $('drawUI').classList.toggle('hide', !d); $('guessUI').classList.toggle('hide', d); $('btnPass').classList.toggle('hide', !d);
+  if(d){ $('topic').innerHTML='お題をえらんでね'; showPicks(); }
+  else { $('topic').innerHTML = `<small>${esc(S.names[other(role)])} さんがお題をえらんでいます…</small>`; }
+}
+function showPicks(){
+  const all = pool(), fresh = all.filter(w=>!S.used.has(w.disp));
+  const src = fresh.length>=3 ? fresh : all;
+  const ch = []; while(ch.length<3 && ch.length<src.length){ const w=src[Math.floor(Math.random()*src.length)]; if(!ch.includes(w)) ch.push(w); }
+  $('picks').innerHTML = ch.map((w,i)=>`<button data-i="${i}">${esc(w.disp)}</button>`).join('');
+  $('picks').querySelectorAll('button').forEach(b=> b.onclick = () => choose(ch[+b.dataset.i]));
+  $('freeIn').value=''; $('freeRead').value='';
+  $('mPick').classList.remove('hide');
+}
+$('btnReroll').onclick = showPicks;
+$('btnFree').onclick = () => {
+  const d=$('freeIn').value.trim(); if(!d) return $('freeIn').focus();
+  const r=$('freeRead').value.trim(); choose({disp:d, reads: r?[d,r]:[d], free:true});
+};
+function choose(w){
+  $('mPick').classList.add('hide');
+  S.ans=w; const rd = reading(w); S.len=[...rd].length;
+  const m = {t:'go', r:S.r, len:S.len, free:!!w.free};
+  send(m); roundGo(m);
+}
+function roundGo(m){
+  S.phase='draw'; S.len=m.len; S.t0=Date.now(); S.free=m.free;
+  renderTopic();
+  clearInterval(S.timer); S.timer=setInterval(tick, 250);
+  if(!iDraw()) setTimeout(()=>$('guessIn').focus(), 50);
+}
+function renderTopic(){
+  if(iDraw()) $('topic').innerHTML = `お題：${esc(S.ans.disp)}`;
+  else {
+    const blanks = Array.from({length:S.len},(_,i)=> i===0&&S.hint1 ? esc(S.hint1) : '＿').join('');
+    $('topic').innerHTML = `${S.free?'<small>フリーお題 </small>':''}${S.showLen||S.hint1?blanks+` <small>(${S.len}文字)</small>`:'<small>なにを描いてるかな？</small>'}`;
+  }
+}
+function tick(){
+  const el=(Date.now()-S.t0)/1000, rem=Math.max(0,S.limit-el), p=rem/S.limit;
+  $('timerBar').style.width=(p*100)+'%'; $('timer').classList.toggle('low', p<.25);
+  if(!iDraw()){ const sl = el>S.limit*.4; if(sl!==S.showLen){ S.showLen=sl; renderTopic(); } }
+  if(iDraw()){
+    if(!S.hint1 && el>S.limit*.7){ S.hint1=[...reading(S.ans)][0]; send({t:'hint', c:S.hint1}); }
+    if(rem<=0) finish(false);
+  }
+}
+
+/* ---------- 回答 ---------- */
+$('guessForm').onsubmit = e => {
+  e.preventDefault(); const t=$('guessIn').value.trim(); if(!t||S.phase!=='draw') return;
+  $('guessIn').value=''; send({t:'guess', text:t});
+};
+function judge(text){
+  if(S.phase!=='draw') return;
+  const g=norm(text), ok = S.ans.reads.some(r=>norm(r)===g);
+  send({t:'glog', text, ok}); addLog(text, ok, true);
+  if(ok) finish(true);
+}
+function addLog(text, ok, mine){
+  const d=document.createElement('div');
+  const s=document.createElement('span'); s.textContent=(ok?'⭕ ':'')+text; if(ok) s.className='ok'; d.appendChild(s);
+  if(mine && !ok){ const b=document.createElement('button'); b.textContent='正解にする'; b.onclick=()=>{ if(S.phase==='draw'){ send({t:'glog',text:text+'（正解に）',ok:true}); finish(true);} }; d.appendChild(b); }
+  $('log').prepend(d);
+}
+$('btnPass').onclick = () => { if(S.phase==='draw') finish(false); };
+function finish(ok){
+  if(S.ended) return; S.ended=true;
+  const el=(Date.now()-S.t0)/1000, rem=Math.max(0,S.limit-el);
+  const gp = ok ? Math.round(30 + 70*rem/S.limit) : 0, dp = ok ? Math.round(gp*0.6) : 0;
+  const m={t:'end', r:S.r, ok, ans:S.ans.disp, gp, dp, sec:Math.round(el)};
+  send(m); roundEnd(m);
+}
+function roundEnd(m){
+  if(S.phase==='result' && m.r===S.r) return;
+  S.phase='result'; clearInterval(S.timer);
+  const dr=drawerOf(S.r), gu=other(dr);
+  S.sc[gu]+=m.gp; S.sc[dr]+=m.dp; S.used.add(m.ans);
+  const img = cv.toDataURL('image/png');
+  S.gal.push({ans:m.ans, img, by:S.names[dr], ok:m.ok});
+  renderScores();
+  $('resHead').textContent = m.ok ? `🎉 ${S.names[gu]} さん正解！（${m.sec}秒）` : 'ざんねん…時間切れ';
+  $('resAns').textContent = m.ans;
+  $('resImg').src = img;
+  $('resPts').textContent = m.ok ? `${S.names[gu]} +${m.gp}　/　${S.names[dr]}（描いた人） +${m.dp}` : '今回は0点';
+  $('btnNext').textContent = S.r+1>=S.set.rounds ? 'けっかを見る' : 'つぎへ';
+  $('mResult').classList.remove('hide');
+}
+$('btnNext').onclick = () => { const r=S.r+1; send({t:'next', r}); nextRound(r); };
+function nextRound(r){
+  if(S.phase!=='result' && S.phase!=='final') return;
+  if(r>=S.set.rounds){ return final(); }
+  S.r=r; startRound();
+}
+function final(){
+  S.phase='final'; $('mResult').classList.add('hide');
+  const h=S.sc.host, g=S.sc.guest;
+  $('finWin').textContent = h===g ? 'ひきわけ！' : `${S.names[h>g?'host':'guest']} さんの勝ち！`;
+  $('finSc').textContent = `${S.names.host} ${h}点　/　${S.names.guest} ${g}点`;
+  $('gal').innerHTML = S.gal.map((x,i)=>`<figure><img src="${x.img}" alt=""><figcaption>${x.ok?'⭕':'❌'} ${esc(x.ans)}<br><small>by ${esc(x.by)}</small></figcaption></figure>`).join('');
+  $('btnAgain').classList.toggle('hide', role!=='host');
+  $('mFinal').classList.remove('hide');
+}
+$('btnAgain').onclick = () => { send({t:'start', set:S.set}); startGame(S.set); };
+function renderScores(){
+  const dr = drawerOf(S.r);
+  $('scores').innerHTML = ['host','guest'].map(k=>`<span class="${k===dr?'dr':''}">${k===dr?'✏️':''}${esc(S.names[k])} ${S.sc[k]}${k===role?'（あなた）':''}</span>`).join('');
+}
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* ---------- お絵かき ---------- */
+const cv=$('cv'), ctx=cv.getContext('2d', {willReadFrequently:true}), W=cv.width;
+const COLORS=['#1a1a1a','#5b5b5b','#a8a8a8','#ffffff','#7a4a1e','#c68642','#f5cfa8','#e60012','#ff6b81','#ffc0cb','#ff7f00','#ffd400',
+              '#fff38a','#b5d334','#2e9e44','#0f5e3a','#6b8e23','#5ec8e5','#1e6fd9','#1b2a78','#7b4fc9','#c9a0ff','#e07bb5','#d4a017'];
+const TOOLS=[['pen','ペン'],['pencil','えんぴつ'],['marker','マーカー'],['fill','バケツ'],['eraser','消しゴム'],['undo','↶ もどす'],['clear','全消し']];
+const SIZES=[2,5,10,20,40];
+let tool='pen', color='#1a1a1a', size=5;
+const ops=[]; let cur=null, buf=[], sid=0;
+
+$('tools').innerHTML = TOOLS.map(([k,n])=>`<button data-k="${k}" class="${k===tool?'on':''}">${n}</button>`).join('');
+$('sizes').innerHTML = SIZES.map(s=>`<button data-s="${s}" class="${s===size?'on':''}" aria-label="太さ${s}"><i style="width:${Math.min(28,Math.max(4,s*.7))}px;height:${Math.min(28,Math.max(4,s*.7))}px"></i></button>`).join('');
+$('colors').innerHTML = COLORS.map(c=>`<button data-c="${c}" style="background:${c}" class="${c===color?'on':''}" aria-label="${c}"></button>`).join('');
+$('tools').onclick = e => { const b=e.target.closest('button'); if(!b) return; const k=b.dataset.k;
+  if(k==='undo'){ doUndo(); send({t:'dundo'}); return; }
+  if(k==='clear'){ if(!ops.length) return; ops.push({k:'clear'}); redraw(); send({t:'dclear'}); return; }
+  tool=k; mark('tools','k',k); };
+$('sizes').onclick = e => { const b=e.target.closest('button'); if(!b) return; size=+b.dataset.s; mark('sizes','s',b.dataset.s); };
+$('colors').onclick = e => { const b=e.target.closest('button'); if(!b) return; color=b.dataset.c; mark('colors','c',color); if(tool==='eraser') { tool='pen'; mark('tools','k','pen'); } };
+function mark(id,attr,v){ $(id).querySelectorAll('button').forEach(b=>b.classList.toggle('on', b.dataset[attr]==v)); }
+
+function rng(seed){ return () => { seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+function seg(op, i){ // op.p[i-1] -> op.p[i]
+  const p=op.p, a=p[i-1]||p[i], b=p[i];
+  ctx.lineCap='round'; ctx.lineJoin='round';
+  if(op.k==='pencil'){
+    const R=rng(op.seed*7919+i); ctx.strokeStyle=op.c;
+    for(let j=0;j<4;j++){
+      const o=()=> (R()-.5)*op.w*.9;
+      ctx.globalAlpha=.25+R()*.35; ctx.lineWidth=Math.max(1,op.w*.35);
+      ctx.beginPath(); ctx.moveTo(a[0]+o(),a[1]+o()); ctx.lineTo(b[0]+o(),b[1]+o()); ctx.stroke();
+    }
+    ctx.globalAlpha=1; return;
+  }
+  ctx.globalAlpha = op.k==='marker' ? .45 : 1;
+  ctx.strokeStyle = op.k==='eraser' ? '#ffffff' : op.c;
+  ctx.lineWidth = op.k==='marker' ? op.w*1.6 : op.w;
+  ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0]+.01,b[1]); ctx.stroke();
+  ctx.globalAlpha=1;
+}
+function drawMarkerWhole(op){ // マーカーは重なりで濃くならないよう一筆で
+  ctx.save(); ctx.globalAlpha=.45; ctx.strokeStyle=op.c; ctx.lineWidth=op.w*1.6; ctx.lineCap='round'; ctx.lineJoin='round';
+  ctx.beginPath(); op.p.forEach((q,i)=> i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1])); if(op.p.length===1) ctx.lineTo(op.p[0][0]+.01,op.p[0][1]); ctx.stroke(); ctx.restore();
+}
+function drawOp(op){
+  if(op.k==='fill') return flood(op.x,op.y,op.c);
+  if(op.k==='clear'){ ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,W); return; }
+  if(op.k==='marker') return drawMarkerWhole(op);
+  for(let i=0;i<op.p.length;i++) seg(op,i);
+}
+let snap=null; // マーカー描画中のスナップショット
+function redraw(){ ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,W); ops.forEach(drawOp); }
+function doUndo(){ if(!ops.length) return; ops.pop(); redraw(); }
+
+function hex(c){ const n=parseInt(c.slice(1),16); return [n>>16&255,n>>8&255,n&255]; }
+function flood(x,y,c){
+  x|=0; y|=0; if(x<0||y<0||x>=W||y>=W) return;
+  const im=ctx.getImageData(0,0,W,W), d=im.data, [r,g,b]=hex(c);
+  const i0=(y*W+x)*4, tr=d[i0], tg=d[i0+1], tb=d[i0+2];
+  if(Math.abs(tr-r)+Math.abs(tg-g)+Math.abs(tb-b)<8) return;
+  const tol=110, seen=new Uint8Array(W*W), st=[x,y];
+  const same=i=> Math.abs(d[i]-tr)+Math.abs(d[i+1]-tg)+Math.abs(d[i+2]-tb) <= tol;
+  while(st.length){
+    const py=st.pop(), px=st.pop(); let lx=px;
+    while(lx>=0 && !seen[py*W+lx] && same((py*W+lx)*4)) lx--;
+    lx++; let up=false, dn=false;
+    for(let cx=lx; cx<W; cx++){
+      const k=py*W+cx; if(seen[k] || !same(k*4)) break;
+      seen[k]=1; d[k*4]=r; d[k*4+1]=g; d[k*4+2]=b; d[k*4+3]=255;
+      if(py>0){ const u=k-W; if(!seen[u]&&same(u*4)){ if(!up){st.push(cx,py-1);up=true;} } else up=false; }
+      if(py<W-1){ const v=k+W; if(!seen[v]&&same(v*4)){ if(!dn){st.push(cx,py+1);dn=true;} } else dn=false; }
+    }
+  }
+  ctx.putImageData(im,0,0);
+}
+
+function pos(e){ const r=cv.getBoundingClientRect(); return [Math.round((e.clientX-r.left)/r.width*W), Math.round((e.clientY-r.top)/r.height*W)]; }
+cv.addEventListener('pointerdown', e => {
+  if(!iDraw() || S.phase!=='draw') return;
+  e.preventDefault(); cv.setPointerCapture(e.pointerId);
+  const p=pos(e);
+  if(tool==='fill'){ const op={k:'fill',x:p[0],y:p[1],c:color}; ops.push(op); drawOp(op); send({t:'dfill',x:p[0],y:p[1],c:color}); return; }
+  cur={k:tool, c:color, w:size, seed:(Math.random()*1e9)|0, p:[p], id:++sid};
+  ops.push(cur);
+  if(cur.k==='marker'){ snap=ctx.getImageData(0,0,W,W); drawMarkerWhole(cur); } else seg(cur,0);
+  send({t:'dbeg', id:cur.id, k:cur.k, c:cur.c, w:cur.w, seed:cur.seed, p});
+});
+cv.addEventListener('pointermove', e => {
+  if(!cur) return; e.preventDefault();
+  const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for(const ev of evs){
+    const p=pos(ev), l=cur.p[cur.p.length-1];
+    if(Math.abs(p[0]-l[0])+Math.abs(p[1]-l[1])<2) continue;
+    cur.p.push(p); buf.push(p[0],p[1]);
+    if(cur.k!=='marker') seg(cur,cur.p.length-1);
+  }
+  if(cur.k==='marker'){ ctx.putImageData(snap,0,0); drawMarkerWhole(cur); }
+});
+const endStroke = () => { if(!cur) return; flush(); send({t:'dend', id:cur.id}); cur=null; snap=null; };
+cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
+function flush(){ if(cur && buf.length){ send({t:'dpts', id:cur.id, p:buf}); buf=[]; } }
+setInterval(flush, 50);
+
+// 受信側
+let rcur=null, rsnap=null;
+function applyRemote(m){
+  if(iDraw()) return;
+  if(m.t==='dbeg'){ rcur={k:m.k,c:m.c,w:m.w,seed:m.seed,p:[m.p],id:m.id}; ops.push(rcur);
+    if(rcur.k==='marker'){ rsnap=ctx.getImageData(0,0,W,W); drawMarkerWhole(rcur);} else seg(rcur,0); }
+  else if(m.t==='dpts' && rcur && rcur.id===m.id){
+    for(let i=0;i<m.p.length;i+=2){ rcur.p.push([m.p[i],m.p[i+1]]); if(rcur.k!=='marker') seg(rcur,rcur.p.length-1); }
+    if(rcur.k==='marker'){ ctx.putImageData(rsnap,0,0); drawMarkerWhole(rcur); }
+  }
+  else if(m.t==='dend'){ rcur=null; rsnap=null; }
+  else if(m.t==='dfill'){ const op={k:'fill',x:m.x,y:m.y,c:m.c}; ops.push(op); drawOp(op); }
+  else if(m.t==='dundo'){ rcur=null; doUndo(); }
+  else if(m.t==='dclear'){ ops.push({k:'clear'}); redraw(); }
+}
+redraw();
+
+// 画面を閉じかけた時の保険
+document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible' && conn && !conn.open && connected) fail('相手との接続が切れました'); });
+}
+</script>
+</body>
+</html>
