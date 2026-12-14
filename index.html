@@ -110,6 +110,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     <h2>部屋番号</h2>
     <div class="code" id="roomCode">----</div>
     <p class="status" id="roomStatus">接続の準備中…</p>
+    <p class="note" id="netStat"></p>
   </div>
 
   <div class="card hide" id="setBox">
@@ -127,7 +128,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     <button class="main" id="btnStart" style="width:100%;margin-top:12px">スタート</button>
   </div>
 
-  <p class="note" style="color:#cfe6c4">通信は2台を直接つなぎます。同じWi-Fiだといちばん安定します。</p>
+  <p class="note" style="color:#cfe6c4">Wi-Fiでもモバイル回線でも遊べます（中継サーバー経由）。</p>
 </div>
 
 <!-- ===== ゲーム ===== -->
@@ -188,14 +189,14 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   <button class="main" id="btnAgain" style="width:100%;margin-top:10px">もう一回</button>
 </div></div>
 
+<div class="banner hide" id="warn" style="background:#b8860b"><span id="warnTxt"></span></div>
 <div class="banner hide" id="banner"><span id="bannerTxt"></span><button id="btnBannerOk">ロビーへ</button></div>
 
 <script src="words.js"></script>
-<script src="peerjs.min.js"></script>
+<script src="mqtt.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
-const PREFIX = 'oekaki-futari-v1-';
 const LOCAL = location.hash === '#local'; // 同じブラウザの2タブでテストする用
 
 /* ---------- 保存 ---------- */
@@ -231,50 +232,98 @@ const MODES = Object.entries(window.WORDS).map(([id,m])=>({id, ...m, words: pars
 MODES.push({id:'mix', name:'ミックス', desc:'ぜんぶのお題からランダム', words: MODES.flatMap(m=>m.words)});
 $('modeList').innerHTML = MODES.map((m,i)=>`<label class="mode"><input type="radio" name="mode" value="${m.id}" ${i===0?'checked':''}><span><b>${m.name}</b><small>${m.desc}・${m.words.length}語</small></span></label>`).join('');
 
-/* ---------- 通信 ---------- */
-let peer=null, conn=null, bc=null, role=null, connected=false;
-const ICE = {iceServers:[
-  {urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},
-  {urls:'turn:openrelay.metered.ca:80',username:'openrelayproject',credential:'openrelayproject'},
-  {urls:'turn:openrelay.metered.ca:443?transport=tcp',username:'openrelayproject',credential:'openrelayproject'}
-]};
+/* ---------- 通信 ----------
+   公開MQTTサーバーを3つ同時に使って中継（どれか1つ生きていれば通じる）。
+   同じメッセージが複数経路で届くので、送信者ごとの通し番号で重複除去・並べ替えする。 */
+const qs = new URLSearchParams(location.search);
+const BROKERS = qs.get('broker') ? qs.get('broker').split(',') : [
+  'wss://broker.emqx.io:8084/mqtt',
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://test.mosquitto.org:8081/mqtt'
+];
+const ME = Math.random().toString(36).slice(2,10);
+let role=null, connected=false, partner=null, topic='', seq=0, clients=[], bc=null, lastHb=0, helloT=null;
+function upCount(){ return clients.filter(c=>c.connected).length; }
 function send(o){
-  if(LOCAL){ bc && bc.postMessage({from:role, o}); return; }
-  if(conn && conn.open) conn.send(o);
+  const env = JSON.stringify({f:ME, s:++seq, o});
+  if(LOCAL){ bc && bc.postMessage(env); return; }
+  for(const c of clients) if(c.connected) c.publish(topic, env, {qos:0});
 }
 function code4(){ return String(Math.floor(1000+Math.random()*9000)); }
+
+const rx = {};
+function recv(raw){
+  let e; try{ e = JSON.parse(raw); }catch(_){ return; }
+  if(!e || e.f===ME || !e.o) return;
+  const o = e.o;
+  if(partner && e.f!==partner && o.t!=='probe') return;      // 別の人の混線は無視
+  if(o.t==='probe'){ if(role==='host' && !partner) send({t:'taken', to:e.f}); return; }
+  if(o.t==='taken'){ if(o.to===ME && role==='host' && !partner) rehost(); return; }
+  const st = rx[e.f] || (rx[e.f] = {last:e.s-1, buf:new Map(), tm:null});
+  if(e.s<=st.last || st.buf.has(e.s)) return;
+  st.buf.set(e.s, {o, f:e.f});
+  drain(st);
+}
+function drain(st){
+  while(st.buf.has(st.last+1)){ const x=st.buf.get(st.last+1); st.buf.delete(st.last+1); st.last++; handle(x.o, x.f); }
+  if(st.buf.size && !st.tm) st.tm = setTimeout(()=>{ st.tm=null; st.last=Math.min(...st.buf.keys())-1; drain(st); }, 1200);
+}
+function handle(o, from){
+  lastHb = Date.now(); $('warn').classList.add('hide');
+  if(o.t==='hello' && role==='host'){ if(partner && partner!==from) return; partner=from; }
+  if(o.t==='welcome' && role==='guest'){ if(partner && partner!==from) return; partner=from; clearInterval(helloT); }
+  if(o.t==='hb') return;
+  onMsg(o);
+}
+
+function openNet(code, onReady){
+  topic = 'oekaki-futari/v2/room/'+code;
+  if(LOCAL){ bc = new BroadcastChannel(topic); bc.onmessage = ev => recv(ev.data); setTimeout(onReady, 50); return; }
+  if(!window.mqtt){ return fail('通信ライブラリが読み込めませんでした。再読み込みしてね。'); }
+  let ready=false;
+  const status = () => {
+    const n = upCount();
+    $('netStat').textContent = n ? `サーバー接続OK（${n}/${BROKERS.length}）` : 'サーバーに接続中…';
+    if(n && !ready){ ready=true; onReady(); }
+  };
+  clients = BROKERS.map(url => {
+    const c = mqtt.connect(url, {clientId:'of_'+ME+'_'+Math.random().toString(36).slice(2,6), reconnectPeriod:2000, connectTimeout:8000, keepalive:30, clean:true});
+    c.on('connect', () => { c.subscribe(topic, {qos:0}); status(); });
+    c.on('message', (t, msg) => recv(msg.toString()));
+    c.on('close', status); c.on('offline', status); c.on('error', ()=>{});
+    return c;
+  });
+  status();
+  setTimeout(()=>{ if(!upCount()) $('netStat').textContent='サーバーにつながりません。電波や機内モードを確認して再読み込みしてね。'; }, 15000);
+}
+function closeNet(){ clients.forEach(c=>c.end(true)); clients=[]; if(bc){ bc.close(); bc=null; } }
 
 function host(){
   role='host';
   const code = code4();
-  showRoom(code, '相手を待っています…');
-  if(LOCAL){ bc = new BroadcastChannel('of'+code); bc.onmessage = e => { if(e.data.from!==role) onMsg(e.data.o); }; return; }
-  if(!window.Peer){ return fail('通信ライブラリが読み込めませんでした。電波を確認して再読み込みしてください。'); }
-  peer = new Peer(PREFIX+code, {config:ICE, debug:0});
-  peer.on('error', err => {
-    if(err.type==='unavailable-id'){ peer.destroy(); host(); return; }
-    if(!connected) $('roomStatus').textContent='接続エラー：'+err.type+'（再読み込みしてね）';
+  showRoom(code, 'サーバーに接続中…');
+  openNet(code, () => {
+    send({t:'probe'});   // 同じ番号の部屋がないか確認
+    $('roomStatus').textContent = '相手を待っています…この番号を伝えてね';
   });
-  peer.on('connection', c => { if(conn && conn.open){ c.close(); return; } conn=c; wire(); });
 }
+function rehost(){ closeNet(); Object.keys(rx).forEach(k=>delete rx[k]); host(); }
 function join(code){
   role='guest';
-  showRoom(code, '部屋に接続中…');
-  if(LOCAL){ bc = new BroadcastChannel('of'+code); bc.onmessage = e => { if(e.data.from!==role) onMsg(e.data.o); }; send({t:'hello', name:myName()}); return; }
-  if(!window.Peer){ return fail('通信ライブラリが読み込めませんでした。'); }
-  peer = new Peer({config:ICE, debug:0});
-  peer.on('open', () => { conn = peer.connect(PREFIX+code, {reliable:true}); wire(); });
-  peer.on('error', err => {
-    $('roomStatus').textContent = err.type==='peer-unavailable' ? 'その番号の部屋が見つかりません。番号を確認してね。' : '接続エラー：'+err.type;
+  showRoom(code, 'サーバーに接続中…');
+  openNet(code, () => {
+    $('roomStatus').textContent = '部屋をさがしています…';
+    const hi = () => { if(!partner) send({t:'hello', name:myName()}); };
+    hi(); helloT = setInterval(hi, 2000);
+    setTimeout(()=>{ if(!partner) $('roomStatus').textContent='部屋が見つかりません。番号と、相手が「部屋をつくる」画面のままか確認してね。'; }, 12000);
   });
-  setTimeout(()=>{ if(!connected) $('roomStatus').textContent += '（つながらない時は同じWi-Fiで試してね）'; }, 12000);
 }
-function wire(){
-  conn.on('open', () => { if(role==='guest') send({t:'hello', name:myName()}); });
-  conn.on('data', onMsg);
-  conn.on('close', () => { if(connected) fail('相手との接続が切れました'); });
-  conn.on('error', () => {});
-}
+// 相手の生存確認
+setInterval(()=>{
+  if(!partner) return;
+  send({t:'hb'});
+  if(Date.now()-lastHb > 15000) { $('warnTxt').textContent = upCount()||LOCAL ? '相手からの通信が途切れています…（相手の画面が消えていないか確認）' : 'サーバーとの接続が切れました。再接続中…'; $('warn').classList.remove('hide'); }
+}, 4000);
 function fail(t){ $('bannerTxt').textContent=t; $('banner').classList.remove('hide'); }
 $('btnBannerOk').onclick = () => location.reload();
 
@@ -551,7 +600,7 @@ cv.addEventListener('pointermove', e => {
 const endStroke = () => { if(!cur) return; flush(); send({t:'dend', id:cur.id}); cur=null; snap=null; };
 cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
 function flush(){ if(cur && buf.length){ send({t:'dpts', id:cur.id, p:buf}); buf=[]; } }
-setInterval(flush, 50);
+setInterval(flush, 80);
 
 // 受信側
 let rcur=null, rsnap=null;
@@ -570,8 +619,6 @@ function applyRemote(m){
 }
 redraw();
 
-// 画面を閉じかけた時の保険
-document.addEventListener('visibilitychange', () => { if(document.visibilityState==='visible' && conn && !conn.open && connected) fail('相手との接続が切れました'); });
 }
 </script>
 </body>
