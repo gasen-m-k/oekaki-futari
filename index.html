@@ -4,156 +4,213 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ふたりのお絵かき当てっこ</title>
-<meta name="theme-color" content="#1f4d2b">
+<meta name="theme-color" content="#d3322a">
 <meta http-equiv="Cache-Control" content="no-cache">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Yusei+Magic&display=swap" rel="stylesheet">
 <style>
-:root{--g:#1f4d2b;--g2:#2f6b3c;--leaf:#e6f2d8;--paper:#fffdf6;--wood:#c89b62;--ink:#22301f;--acc:#ff7a45;--bad:#c9363e}
+/* 赤青えんぴつ：部屋をつくった人が赤、入った人が青。線を引くのは意味がある所だけ */
+:root{--red:#d3322a;--blue:#1c5cb0;--ink:#232323;--sub:#5c5f5c;--line:#c3c6c2;--desk:#dadcd8;--soft:#eff0ee;--me:var(--red);--turn:var(--red);
+--hand:"Yusei Magic","Hiragino Maru Gothic ProN",sans-serif;--body:"BIZ UDPGothic","Hiragino Sans","Noto Sans JP",sans-serif}
+body.guest{--me:var(--blue)}
+body.turn-guest{--turn:var(--blue)}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
-body{background:var(--g);color:var(--ink);font:16px/1.5 "M PLUS Rounded 1c",system-ui,sans-serif;overflow-x:hidden;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body{word-break:auto-phrase;text-wrap:pretty;background:#fff;color:var(--ink);font:16px/1.6 var(--body);overflow-x:hidden;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+body.playing{background:var(--desk)}
 button,input,select,textarea{font:inherit;color:inherit}
-button{cursor:pointer;border:0;border-radius:14px;min-height:44px;padding:0 16px;background:#fff;font-weight:800}
-button.main{background:var(--acc);color:#fff;font-size:18px;min-height:52px}
-button.sub{background:var(--leaf);color:var(--g)}
-button:disabled{opacity:.45}
-button:focus-visible,input:focus-visible{outline:3px solid #ffd400;outline-offset:2px}
-input,select,textarea{border:2px solid #cfdcc2;border-radius:12px;padding:10px 12px;font-size:16px;background:#fff;width:100%}
-.wrap{max-width:560px;margin:0 auto;padding:12px}
+button{cursor:pointer;border:0;border-radius:6px;min-height:44px;padding:0 14px;background:#fff;font-weight:700;white-space:nowrap}
+button.main{background:var(--me);color:#fff;font-size:17px;min-height:52px}
+button.sub{background:var(--soft)}
+button.join{background:var(--blue);color:#fff;font-size:17px;min-height:52px}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #f2b600;outline-offset:2px}
+input,select,textarea{border:1.5px solid #8d918c;border-radius:6px;padding:10px 12px;font-size:16px;background:#fff;width:100%}
+input::placeholder,textarea::placeholder{color:#8a8d89}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700}
+summary::before{content:"＋";margin-right:6px}
+details[open]>summary::before{content:"－"}
 .hide{display:none!important}
-h1{color:#fff;font-size:34px;line-height:1.1;margin:18px 0 6px;font-weight:800}
-.lead{color:#cfe6c4;margin:0 0 16px}
-.card{background:var(--paper);border-radius:20px;padding:16px;margin-bottom:12px}
-.card h2{font-size:18px;margin:0 0 10px}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{font-size:13px;line-height:1.6;color:var(--sub);margin:6px 0 0}
+
+/* 入口 */
+.wrap{max-width:480px;margin:0 auto;padding:0 20px 28px}
+.pencil{display:block;width:100vw;margin-left:calc(50% - 50vw);height:auto;max-height:84px}
+h1{font:400 min(8vw,38px)/1.2 var(--hand);white-space:nowrap;margin:14px 0 18px}
+.card{margin-bottom:26px}
+.card h2{font-size:16px;margin:0 0 8px}
+.row{display:flex;gap:10px;align-items:flex-end}
 .row>*{flex:1}
-.modes{display:grid;gap:8px}
-.mode{display:flex;gap:10px;align-items:flex-start;border:2px solid #dfe8d5;border-radius:14px;padding:10px;background:#fff}
-.mode input{width:auto;margin-top:4px}
-.mode b{display:block}.mode small{color:#5d6b57}
-.code{font-size:44px;letter-spacing:.2em;font-weight:800;text-align:center;color:var(--g);margin:6px 0}
-.note{font-size:13px;color:#5d6b57;margin:6px 0 0}
-.status{font-weight:800;color:var(--g2)}
-/* game */
-#game{max-width:640px;margin:0 auto;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:100%}
-.bar{display:flex;justify-content:space-between;align-items:center;color:#fff;font-weight:800;gap:8px}
-.sc{display:flex;gap:6px}
-.sc span{background:rgba(255,255,255,.14);padding:2px 10px;border-radius:999px;font-size:14px;white-space:nowrap}
-.sc span.dr{background:var(--acc)}
-.timer{height:10px;background:rgba(255,255,255,.2);border-radius:99px;overflow:hidden}
-.timer i{display:block;height:100%;background:#ffd400;width:100%;transition:width .25s linear}
-.timer.low i{background:var(--acc)}
-.topic{background:var(--paper);border-radius:14px;padding:8px 12px;font-weight:800;font-size:20px;text-align:center;letter-spacing:.06em}
-.topic small{font-size:13px;color:#5d6b57;letter-spacing:0;font-weight:500}
-.toprow{display:flex;gap:8px}
-.toprow .topic{flex:1}
-.toprow button{flex:0 0 auto;font-size:13px;padding:0 10px}
-.log:empty{display:none}
-#game.draw .cv{width:min(100%,max(250px,calc(100vh - 352px)));width:min(100%,max(250px,calc(100dvh - 352px)));margin:0 auto}
-#game.draw .tray{padding:6px 8px;gap:6px}
-#game.draw .sizes button{min-height:36px}
-#game.draw .tools button{min-height:42px;font-size:13px;padding:0 2px}
-.cv{position:relative;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 0 rgba(0,0,0,.25);aspect-ratio:1/1;width:100%}
+.full{width:100%}
+.enter{display:grid;grid-template-columns:1fr auto;gap:8px;margin-top:22px}
+.enter label{grid-column:1/-1;font-weight:700}
+.code{font:400 68px/1 var(--hand);letter-spacing:.08em;color:var(--red);margin:4px 0 10px}
+.status{font-weight:700;margin:0}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);border:1.5px solid var(--ink);border-radius:6px;overflow:hidden;margin-bottom:16px}
+.seg label{display:block;cursor:pointer;text-align:center;font-weight:700}
+.seg label+label{border-left:1.5px solid var(--ink)}
+.seg input{position:absolute;opacity:0;width:1px;height:1px;padding:0}
+.seg span{display:block;line-height:44px}
+.seg input:checked+span{background:var(--ink);color:#fff}
+.seg input:focus-visible+span{outline:3px solid #f2b600;outline-offset:-3px}
+.rated{display:grid;gap:2px;max-height:240px;overflow:auto}
+.rated div{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
+.rated span{flex:1}.rated small{color:var(--sub)}
+.rated button{background:none;color:var(--blue);padding:0 4px;font-size:14px}
+
+/* 遊んでいる画面 */
+#game{max-width:640px;margin:0 auto;padding:0 8px 8px;display:flex;flex-direction:column;gap:8px;min-height:100%}
+.top{margin:0 -8px;background:var(--turn);color:#fff}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 12px;font-weight:700;font-size:14px}
+.sc{display:flex;gap:14px}
+.bar>*{flex:0 1 auto}#roundLbl{flex:none}
+.sc span{white-space:nowrap;opacity:.78;display:flex;gap:5px}
+.sc b{overflow:hidden;text-overflow:ellipsis}.sc i{font-style:normal;flex:none}
+.sc span.dr{opacity:1;border-bottom:2px solid #fff}
+.timer{height:8px;background:rgba(0,0,0,.28)}
+.timer i{display:block;height:100%;background:#fff;width:100%;transition:width .25s linear}
+.timer.low i{background:#ffd21f}
+.toprow{display:flex;gap:8px;align-items:center}
+.topic{flex:1;font:400 24px/1.3 var(--hand);min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;text-align:center}
+.topic small{font:400 14px/1.5 var(--body);color:#444}
+#game.draw .topic{justify-content:flex-start;padding-left:6px}
+.toprow button{flex:0 0 auto;font-size:13px;padding:0 12px}
+.cv{position:relative;background:#fff;overflow:hidden;box-shadow:0 1px 0 #a9aca7;aspect-ratio:1/1;width:100%}
+#game.draw .cv{width:min(100%,max(250px,calc(100vh - 338px)));width:min(100%,max(250px,calc(100dvh - 338px)));margin:0 auto}
 canvas{display:block;width:100%;height:100%;touch-action:none}
-.tray{background:var(--wood);border-radius:14px;padding:8px;display:grid;gap:8px}
-.tools{display:flex;gap:6px;flex-wrap:wrap}
-.tools button{flex:1;min-width:56px;padding:0 6px;font-size:14px;background:#f6e7d2}
-.tools button.on{background:var(--g);color:#fff}
-.sizes{display:flex;gap:6px;align-items:center}
-.sizes button{flex:1;padding:0;background:#f6e7d2;display:grid;place-items:center}
-.sizes button.on{background:var(--g)}
-.sizes button i{display:block;border-radius:50%;background:#333}
+.tray{display:grid;gap:6px}
+.tools{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.tools button{padding:0 2px;font-size:13px;min-height:42px}
+.tools button.act{grid-column:span 2}
+.tools button.act+.act{grid-column:span 3}
+.tools button.on,.sizes button.on{background:var(--ink);color:#fff}
+.sizes{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+.sizes button{padding:0;display:grid;place-items:center;min-height:36px}
+.sizes button i{display:block;border-radius:50%;background:var(--ink)}
 .sizes button.on i{background:#fff}
-.colors{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px}
-.colors button{min-height:30px;padding:0;border-radius:8px 8px 3px 3px;border:2px solid rgba(0,0,0,.18);position:relative}
-.colors button.on{outline:3px solid #fff;outline-offset:1px;transform:translateY(-3px)}
+.colors{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px}
+.colors button{min-height:32px;padding:0;border-radius:3px;border:1px solid rgba(0,0,0,.25)}
+.colors button.on{outline:3px solid var(--ink);outline-offset:-1px;box-shadow:inset 0 0 0 3px #fff}
 .guess{display:flex;gap:8px}
 .guess input{flex:1}
-.log{background:rgba(255,255,255,.1);border-radius:12px;padding:6px 10px;max-height:150px;overflow:auto;color:#fff;font-size:15px}
-.log div{padding:2px 0;display:flex;gap:8px;align-items:center;justify-content:space-between}
-.log .ok{color:#ffd400;font-weight:800}
-.log button{min-height:32px;font-size:12px;padding:0 10px;background:var(--leaf);color:var(--g)}
-.wait{color:#cfe6c4;text-align:center;font-size:14px}
-/* modal */
-.modal{position:fixed;inset:0;background:rgba(10,30,15,.72);display:grid;place-items:center;padding:16px;z-index:10}
-.modal .card{width:min(460px,100%);max-height:90vh;overflow:auto;text-align:center}
-.picks{display:grid;gap:8px;margin:10px 0}
-.picks button{font-size:22px;min-height:58px;background:var(--leaf);color:var(--g)}
-.big{font-size:30px;font-weight:800;color:var(--g);margin:4px 0}
-.pts{font-size:18px}
-.gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}
-.gal figure{margin:0;background:#fff;border-radius:12px;padding:6px;font-size:13px}
-.gal img{width:100%;border-radius:8px;display:block;border:1px solid #eee}
-.gal a{display:block;font-size:12px;color:var(--g2)}
-.banner{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));background:var(--bad);color:#fff;border-radius:12px;padding:10px 14px;z-index:20;font-weight:800;display:flex;gap:10px;align-items:center;justify-content:space-between}
-.banner button{min-height:36px}
+.guess button{min-height:46px}
+.log{max-height:150px;overflow:auto;font-size:15px;background:#fff;padding:2px 10px}
+.log:empty{display:none}
+.log div{padding:4px 0;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.log .ok{color:var(--red);font-weight:700}
+.log button{min-height:36px;font-size:13px;padding:0 10px;background:var(--soft)}
+
+/* 重ねて出す紙 */
+.modal{position:fixed;inset:0;background:rgba(35,35,35,.55);display:grid;place-items:center;padding:16px;z-index:10}
+.modal .card{background:#fff;padding:20px;margin:0;width:min(440px,100%);max-height:92vh;overflow:auto}
+.modal h2{font-size:17px}
+.picks{display:grid;margin:0 0 12px;border-top:1px solid var(--line)}
+.picks div{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+.picks .w{flex:1;background:none;font:400 25px/1.25 var(--hand);min-height:64px;text-align:left;padding:6px 4px;white-space:normal}
+.picks .ng{font-size:13px;color:var(--sub);background:none;padding:0 6px}
+.free{margin-top:8px}
+.free .guess{margin-bottom:8px}
+#resHead{font-weight:700}
+.ansbox{text-align:center;margin:6px 0 10px}
+.ans{display:inline-block;position:relative;font:400 34px/1.25 var(--hand);padding:14px 30px}
+.ans svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;display:none}
+.ans.ok svg{display:block}
+#resImg{display:block;width:min(62%,34vh);margin:0 auto;border:1px solid var(--line)}
+#resPts{text-align:center;margin:8px 0 14px;font-size:15px}
+.rate{border-top:1px solid var(--line);padding-top:10px;margin-bottom:14px}
+.rate p{margin:0 0 6px;font-size:14px;font-weight:700}
+.rate .btns{display:grid;grid-template-columns:repeat(4,auto);gap:5px}
+.rate button{font-size:13px;padding:0 4px;background:var(--soft)}
+.rate button.on{background:var(--ink);color:#fff}
+.rate .note{min-height:21px;margin-top:4px}
+@media(max-width:420px){.rate .btns{grid-template-columns:1fr 1fr}}
+#backBox:not(.hide)~#startBox #btnHost{background:#fff;color:var(--red);box-shadow:inset 0 0 0 1.5px var(--red)}
+#rateWait .rate{border:0;background:#fff;padding:10px 12px;margin:0}
+.big{font:400 30px/1.3 var(--hand)}
+.gal{display:grid;grid-template-columns:repeat(2,1fr);gap:14px 12px;margin:14px 0}
+.gal figure{margin:0;font-size:14px;line-height:1.45}
+.gal img{width:100%;display:block;border:1px solid var(--line);margin-bottom:4px}
+.gal b{display:block}.gal small{color:var(--sub);font-size:13px}
+.gal .ok{color:var(--red)}
+.banner{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));background:var(--ink);color:#fff;border-radius:6px;padding:10px 14px;z-index:20;font-size:14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+.banner button{color:var(--ink);min-height:40px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 
-<!-- ===== ロビー ===== -->
+<!-- ===== 入口 ===== -->
 <div id="lobby" class="wrap">
+  <svg class="pencil" viewBox="0 0 400 74" aria-hidden="true">
+    <path d="M24 46 78 28 78 64Z" fill="#e6bd86"/><path d="M24 46 78 52 78 64Z" fill="#cf9f63"/><path d="M24 46 42 40 42 52Z" fill="#d3322a"/>
+    <path d="M376 46 322 28 322 64Z" fill="#e6bd86"/><path d="M376 46 322 52 322 64Z" fill="#cf9f63"/><path d="M376 46 358 40 358 52Z" fill="#1c5cb0"/>
+    <path d="M78 28H200V64H78Q84 58 78 52 84 46 78 40 84 34 78 28Z" fill="#d3322a"/><path d="M78 52H200V64H78Q84 58 78 52Z" fill="#a92119"/><path d="M80 32H200V37H80Z" fill="#e8655e"/>
+    <path d="M322 28H200V64H322Q316 58 322 52 316 46 322 40 316 34 322 28Z" fill="#1c5cb0"/><path d="M322 52H200V64H322Q316 58 322 52Z" fill="#134484"/><path d="M320 32H200V37H320Z" fill="#4f86cf"/>
+  </svg>
   <h1>ふたりのお絵かき当てっこ</h1>
-  <p class="lead">ひとりが描いて、もうひとりが当てる。早く当てるほど高得点。</p>
-
-  <div class="card">
-    <h2>なまえ</h2>
-    <input id="myName" maxlength="10" placeholder="例：たろう">
-  </div>
 
   <div class="card hide" id="backBox">
-    <h2>とちゅうの部屋があります</h2>
-    <button class="main" id="btnBack" style="width:100%">さっきの部屋にもどる</button>
-    <p class="note">相手がページを開いたままなら、続きから遊べます。</p>
+    <button class="main full" id="btnBack">さっきの続きにもどる</button>
+    <p class="note">相手がページを閉じていなければ続けられます。</p>
+  </div>
+
+  <div class="card" id="nameBox">
+    <h2><label for="myName">名前</label></h2>
+    <input id="myName" maxlength="10" placeholder="たろう" autocomplete="off">
   </div>
 
   <div class="card" id="startBox">
-    <h2>部屋をつくる／入る</h2>
-    <div class="row">
-      <button class="main" id="btnHost">部屋をつくる</button>
-    </div>
-    <p class="note">片方が「部屋をつくる」、もう片方が4けたの番号で入ります。</p>
-    <div class="row" style="margin-top:12px">
-      <input id="joinCode" inputmode="numeric" maxlength="4" placeholder="4けたの番号">
-      <button class="sub" id="btnJoin" style="flex:0 0 auto">入る</button>
+    <button class="main full" id="btnHost">部屋をつくる</button>
+    <div class="enter">
+      <label for="joinCode">相手がつくった部屋に入る</label>
+      <input id="joinCode" inputmode="numeric" maxlength="4" placeholder="4けたの番号" autocomplete="off">
+      <button class="join" id="btnJoin">入る</button>
     </div>
   </div>
 
   <div class="card hide" id="roomBox">
-    <h2>部屋番号</h2>
+    <h2>部屋の番号</h2>
     <div class="code" id="roomCode">----</div>
-    <p class="status" id="roomStatus">接続の準備中…</p>
+    <p class="status" id="roomStatus">接続しています。</p>
     <p class="note" id="netStat"></p>
   </div>
 
   <div class="card hide" id="setBox">
-    <h2>ルール <small id="setWho" class="note"></small></h2>
-    <div class="modes" id="modeList"></div>
-    <div class="row" style="margin-top:10px">
-      <label>制限時間<select id="optTime"><option value="60">60秒</option><option value="90" selected>90秒</option><option value="120">120秒</option></select></label>
-      <label>ラウンド<select id="optRounds"><option value="4">4（各2回）</option><option value="6" selected>6（各3回）</option><option value="10">10（各5回）</option></select></label>
+    <h2>お題の難しさ</h2>
+    <div class="seg" id="levelSeg">
+      <label><input type="radio" name="level" value="easy"><span>やさしめ</span></label>
+      <label><input type="radio" name="level" value="normal" checked><span>ふつう</span></label>
+      <label><input type="radio" name="level" value="hard"><span>むずかしめ</span></label>
     </div>
-    <details style="margin-top:10px">
-      <summary>じぶんたちのお題を足す</summary>
-      <textarea id="optExtra" rows="4" placeholder="1行に1つ。読みがあれば「表示/よみ」&#10;例：ぼうしの猫/ぼうしのねこ"></textarea>
-      <p class="note">どのモードにも混ぜて出題されます（この端末に保存）。</p>
+    <div class="row">
+      <label>1回の時間<select id="optTime"><option value="60">60秒</option><option value="90" selected>90秒</option><option value="120">120秒</option></select></label>
+      <label>描く回数<select id="optRounds"><option value="4">2回ずつ</option><option value="6" selected>3回ずつ</option><option value="10">5回ずつ</option></select></label>
+    </div>
+    <details style="margin-top:8px">
+      <summary>お題を足す</summary>
+      <textarea id="optExtra" rows="4" placeholder="1行に1つ&#10;漢字は 帽子の猫/ぼうしのねこ のように"></textarea>
+      <p class="note">この端末に残るので、次に遊ぶときも出ます。</p>
     </details>
-    <button class="main" id="btnStart" style="width:100%;margin-top:12px">スタート</button>
+    <button class="main full" id="btnStart" style="margin-top:12px">はじめる</button>
   </div>
 
-  <p class="note" style="color:#cfe6c4">Wi-Fiでもモバイル回線でも遊べます（中継サーバー経由）。<br><span id="ver">バージョン 4</span>　※2台とも同じバージョンで遊んでね</p>
+  <details class="hide" id="ratedBox">
+    <summary><span id="ratedSum"></span></summary>
+    <div class="rated" id="ratedList"></div>
+    <button class="sub" id="btnRatedClear" style="margin-top:10px">評価を全部消す</button>
+  </details>
+
+  <p class="note">絵と名前は外部のサーバーを通ります。個人情報は書かないでください。<br><span id="ver">バージョン 5</span>（2台とも同じ番号で）</p>
 </div>
 
 <!-- ===== ゲーム ===== -->
 <div id="game" class="hide">
-  <div class="bar">
-    <span id="roundLbl">1 / 6</span>
-    <span class="sc" id="scores"></span>
+  <div class="top">
+    <div class="bar"><span id="roundLbl"></span><span class="sc" id="scores"></span></div>
+    <div class="timer" id="timer"><i id="timerBar"></i></div>
   </div>
-  <div class="timer" id="timer"><i id="timerBar"></i></div>
-  <div class="toprow"><div class="topic" id="topic">…</div><button class="sub hide" id="btnPass">ギブアップ</button></div>
+  <div class="toprow"><div class="topic" id="topic"></div><button class="hide" id="btnPass">ギブアップ</button></div>
   <div class="cv"><canvas id="cv" width="720" height="720"></canvas></div>
 
   <div id="drawUI" class="tray hide">
@@ -164,49 +221,49 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 
   <div id="guessUI" class="hide">
     <form class="guess" id="guessForm">
-      <input id="guessIn" autocomplete="off" placeholder="こたえを入力（ひらがなでOK）">
-      <button class="main" style="min-height:44px">送る</button>
+      <input id="guessIn" autocomplete="off" aria-label="答え" placeholder="答え（ひらがなで大丈夫）">
+      <button class="main">送る</button>
     </form>
   </div>
-
+  <div id="rateWait"></div>
   <div class="log" id="log"></div>
 </div>
 
-<!-- ===== モーダル ===== -->
+<!-- ===== 重ねて出す紙 ===== -->
 <div class="modal hide" id="mPick"><div class="card">
-  <h2>お題をえらんでね</h2>
+  <h2>どれを描く？</h2>
   <div class="picks" id="picks"></div>
-  <button class="sub" id="btnReroll" style="width:100%">ほかのお題にする</button>
-  <details style="margin-top:10px;text-align:left">
-    <summary>フリー：じぶんでお題を書く</summary>
-    <div class="guess" style="margin-top:8px"><input id="freeIn" maxlength="20" placeholder="例：寝ぼけた猫"><button class="main" id="btnFree" style="min-height:44px">これで描く</button></div>
-    <input id="freeRead" maxlength="30" placeholder="よみ（ひらがな・任意）" style="margin-top:6px">
+  <button class="sub full" id="btnReroll">3つとも替える</button>
+  <details class="free">
+    <summary>自分で決める</summary>
+    <div class="guess"><input id="freeIn" maxlength="20" aria-label="描くもの" placeholder="寝ぼけた猫"><button class="main" id="btnFree">描く</button></div>
+    <input id="freeRead" maxlength="30" aria-label="よみがな" placeholder="漢字があれば、よみがな">
   </details>
 </div></div>
 
 <div class="modal hide" id="mResult"><div class="card">
-  <div id="resHead" class="pts"></div>
-  <div class="big" id="resAns"></div>
-  <img id="resImg" alt="" style="width:70%;border-radius:12px;border:1px solid #eee">
-  <div class="pts" id="resPts"></div>
-  <button class="main" id="btnNext" style="width:100%;margin-top:10px">つぎへ</button>
+  <div id="resHead"></div>
+  <div class="ansbox"><div class="ans" id="resBox"><svg viewBox="0 0 200 80" preserveAspectRatio="none" aria-hidden="true"><path d="M150 9C96 -3 18 6 8 36 0 66 62 78 112 75 166 72 196 56 192 33 188 12 140 3 88 7" fill="none" stroke="#d3322a" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg><span id="resAns"></span></div></div>
+  <img id="resImg" alt="描いた絵">
+  <div id="resPts"></div>
+  <div id="rateRes"></div>
+  <button class="main full" id="btnNext">次へ</button>
 </div></div>
 
-<div class="modal hide" id="mFinal"><div class="card" style="width:min(640px,100%)">
-  <h2>けっか</h2>
+<div class="modal hide" id="mFinal"><div class="card">
   <div class="big" id="finWin"></div>
-  <div class="pts" id="finSc"></div>
+  <div id="finSc"></div>
   <div class="gal" id="gal"></div>
-  <p class="note">絵を長押しで保存できます。</p>
-  <button class="main" id="btnAgain" style="width:100%;margin-top:10px">もう一回</button>
+  <p class="note" style="margin-bottom:12px">絵は長押しで保存できます。</p>
+  <button class="main full" id="btnAgain">もう一回</button>
 </div></div>
 
-<pre id="diag" class="hide" style="white-space:pre-wrap;color:#fff;font-size:12px;max-width:560px;margin:8px auto;padding:0 12px"></pre>
-<div class="banner hide" id="warn" style="background:#b8860b"><span id="warnTxt"></span></div>
-<div class="banner hide" id="banner"><span id="bannerTxt"></span><button id="btnBannerOk">ロビーへ</button></div>
+<pre id="diag" class="hide" style="white-space:pre-wrap;font-size:12px;max-width:560px;margin:8px auto;padding:0 12px"></pre>
+<div class="banner hide" id="warn"><span id="warnTxt"></span></div>
+<div class="banner hide" id="banner"><span id="bannerTxt"></span><button id="btnBannerOk">最初にもどる</button></div>
 
-<script src="words.js?v=4"></script>
-<script src="mqtt.min.js?v=4"></script>
+<script src="words.js?v=5"></script>
+<script src="mqtt.min.js?v=5"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -242,13 +299,90 @@ function reading(w){ // ヒント用：かなの読み
   return norm(k);
 }
 
-const MODES = Object.entries(window.WORDS).map(([id,m])=>({id, ...m, words: parseList(m.list)}));
-MODES.push({id:'mix', name:'ミックス', desc:'ぜんぶのお題からランダム', words: MODES.flatMap(m=>m.words)});
-$('modeList').innerHTML = MODES.map((m,i)=>`<label class="mode"><input type="radio" name="mode" value="${m.id}" ${i===0?'checked':''}><span><b>${m.name}</b><small>${m.desc}・${m.words.length}語</small></span></label>`).join('');
+const BANK = window.WORDS.flatMap(g => parseList(g.list).map(w => ({...w, cat:g.cat, lv:g.lv})));
+const PAIR = parseList(window.FUTARI).map(w => ({...w, cat:'ふたり', lv:2}));
+const BYNAME = new Map([...BANK, ...PAIR].map(w => [w.disp, w]));
+const LEVELS = { easy:[0,3,1.2,.2], normal:[0,1,1.6,.8], hard:[0,.2,1.2,3] }; // 難しさごとの出やすさ
+
+/* ---------- お題の評価 ----------
+   2台がそれぞれ付けた評価を送り合って合わせる。同じ端末の同じお題は、新しいほうを採る */
+const VOTES = { good:['おもしろい','似たお題を増やします'], easy:['かんたん','これくらい易しいお題を減らします'],
+  hard:['むずかしい','これくらい難しいお題を減らします'], ng:['もう出さない','このお題は出しません'] };
+const DEV = store.get('dev','') || Math.random().toString(36).slice(2,12);
+store.set('dev', DEV);
+const rates = new Map();   // "お題\t端末" → [お題, 端末, 評価, 時刻]
+function mergeRates(list){
+  if(!Array.isArray(list)) return;
+  for(const x of list.slice(0,1500)){
+    if(!Array.isArray(x)) continue;
+    const [d,who,v,at]=x;
+    if(typeof d!=='string' || typeof who!=='string' || d.length>40 || who.length>20 || !(v==='' || Object.hasOwn(VOTES,v)) || !(at<=Date.now()+864e5)) continue;
+    const k=d+'\t'+who, o=rates.get(k);
+    if(!o || at>o[3]) rates.set(k,[d,who,v,at]);
+  }
+  store.set('rates', [...rates.values()]);
+}
+mergeRates(store.get('rates', []));
+const votesOf = d => [...rates.values()].filter(x => x[0]===d && x[2]);
+const myVote = d => (rates.get(d+'\t'+DEV)||[])[2]||'';
+function sendRates(){ if(partner) send({t:'rates', l:[...rates.values()]}); }
+function vote(d, v){ mergeRates([[d, DEV, v, Date.now()]]); sendRates(); drawRates(); }
+function unvote(names){ mergeRates([...rates.values()].filter(x=>x[2]&&names.includes(x[0])).map(x=>[x[0],x[1],'',Date.now()])); sendRates(); drawRates(); }
+function rateHTML(d, title){
+  const mine=myVote(d), his=votesOf(d).filter(x=>x[1]!==DEV).map(x=>VOTES[x[2]][0])[0];
+  const note = mine ? VOTES[mine][1] : his ? `相手は「${his}」` : '';
+  return `<div class="rate"><p>${esc(title)}</p><div class="btns">${Object.entries(VOTES).map(([k,x])=>`<button type="button" data-v="${k}" aria-pressed="${mine===k}" class="${mine===k?'on':''}">${x[0]}</button>`).join('')}</div><p class="note" style="font-weight:400">${note}</p></div>`;
+}
+function drawRates(){
+  const last=S.ends[S.r], prev=S.ends[S.r-1];
+  $('rateRes').innerHTML = S.phase==='result' && last && !last.free ? rateHTML(last.ans,'このお題はどうだった？') : '';
+  $('rateWait').innerHTML = S.phase==='pick' && !iDraw() && prev && !prev.free ? rateHTML(prev.ans, `さっきの「${prev.ans}」はどうだった？`) : '';
+  const names=[...new Set([...rates.values()].filter(x=>x[2]).map(x=>x[0]))];
+  $('ratedBox').classList.toggle('hide', !names.length);
+  $('ratedSum').textContent = `評価したお題（${names.length}）`;
+  $('ratedList').innerHTML = names.map(d=>`<div><span>${esc(d)}</span><small>${[...new Set(votesOf(d).map(x=>VOTES[x[2]][0]))].join('、')}</small><button data-d="${esc(d)}">取り消す</button></div>`).join('');
+}
+$('rateRes').onclick = e => tapRate(e, 0);
+$('rateWait').onclick = e => tapRate(e, 1);
+function tapRate(e, back){
+  const b=e.target.closest('button'), m=S.ends[S.r-back]; if(!b||!m) return;
+  vote(m.ans, myVote(m.ans)===b.dataset.v ? '' : b.dataset.v);
+}
+$('ratedList').onclick = e => { const b=e.target.closest('button'); if(b) unvote([b.dataset.d]); };
+$('btnRatedClear').onclick = () => { if(confirm('ふたりが付けた評価を全部消しますか？')) unvote([...rates.values()].map(x=>x[0])); };
+
+// 評価をもとに、お題ごとの出やすさを決める
+function weigher(){
+  const lv=[...(LEVELS[S.set.level]||LEVELS.normal)], cat={}, off=new Set();
+  for(const [d,,v] of rates.values()){
+    if(!v) continue;
+    if(v!=='good') off.add(d);
+    const w=BYNAME.get(d); if(!w) continue;
+    if(v==='good') cat[w.cat]=(cat[w.cat]||1)*1.35;
+    if(v==='ng') cat[w.cat]=(cat[w.cat]||1)*.85;
+    if(v==='easy') for(let l=1;l<=Math.min(2,w.lv);l++) lv[l]*=.8;
+    if(v==='hard') for(let l=Math.max(2,w.lv);l<=3;l++) lv[l]*=.8;
+  }
+  const seen=new Set(store.get('seen',[]));
+  return (w, again) => off.has(w.disp) || S.used.has(w.disp) || (!again && seen.has(w.disp)) ? 0
+    : w.own ? 3 : lv[w.lv]*Math.min(3,Math.max(.35,cat[w.cat]||1));
+}
+function draw1(list, have, wt){
+  const go = again => {
+    const ws=list.map(w => have.some(h=>h&&h.disp===w.disp) ? 0 : wt(w,again)*(have.some(h=>h&&h.cat===w.cat)?.15:1));
+    let x=Math.random()*ws.reduce((a,b)=>a+b,0);
+    if(!(x>0)) return null;
+    for(let i=0;i<ws.length;i++){ x-=ws[i]; if(x<0) return list[i]; }
+    return null;
+  };
+  return go(false) || go(true);
+}
 
 /* ---------- 通信 ----------
-   公開MQTTサーバーを3つ同時に使って中継（どれか1つ生きていれば通じる）。
-   同じメッセージが複数経路で届くので、送信者ごとの通し番号で重複除去・並べ替えする。 */
+   公開MQTTサーバーを同時に使って中継する（どれか1つが両方に通じればよい）。
+   ・生存確認：自分が送った物がサーバーから戻ってくるかを、サーバーごとに見る。戻らなければ作り直す
+   ・復帰　　：別のアプリから戻ったとき、電波が戻ったときは、待たずに確かめてつなぎ直す
+   ・再送　　：届いた番号を教え合い、抜けた分だけ送り直す。重複は捨て、順番どおりに渡す */
 const qs = new URLSearchParams(location.search);
 const BROKERS = qs.get('broker') ? qs.get('broker').split(',') : [
   'wss://broker.emqx.io:8084/mqtt',
@@ -259,13 +393,32 @@ const DROP = +qs.get('drop')||0;
 const ME = Math.random().toString(36).slice(2,10);
 // myKey/peerKey：ページを開き直しても同じ人だと分かるための合言葉（部屋ごと）
 let room='', myKey='', peerKey='', saved=null;
-let role=null, connected=false, partner=null, topic='', seq=0, clients=[], bc=null, lastHb=0, helloT=null;
-function upCount(){ return clients.filter(c=>c.connected).length; }
+let role=null, connected=false, partner=null, topic='', seq=0, links=[], bc=null, lastHb=0, helloT=null;
+function upCount(){ return links.filter(l=>l.up).length; }
 window.__seq=()=>seq; window.__me=ME;
-function send(o){
-  const env = JSON.stringify({f:ME, s:++seq, o});
+const sent = new Map(), KEEP = 800;   // 送った物の控え（再送用） 番号 → {env, at}
+function post(env){
   if(LOCAL){ bc && bc.postMessage(env); return; }
-  for(const c of clients) if(c.connected) c.publish(topic, env, {qos:0});
+  for(const l of links) if(l.up) l.c.publish(topic, env, {qos:0});
+}
+// 必ず届けたい物。抜けたら再送される
+function send(o){
+  if(o.t[0]==='d' || o.t==='guess' || o.t==='glog' || o.t==='hint') o.r = S.r;   // どのラウンドの物か
+  const env = JSON.stringify({f:ME, s:++seq, o});
+  sent.set(seq, {env, at:Date.now()}); sent.delete(seq-KEEP);
+  post(env);
+}
+// 最新だけ届けばよい物。いまの番号と、相手からどこまで届いたかを添える
+function note(o){
+  const st = partner && rx[partner];
+  post(JSON.stringify({f:ME, q:seq, a: st ? [partner, st.last] : null, o}));
+}
+function resend(from){
+  const now=Date.now(); let n=0;
+  for(let s=Math.max(from+1, seq-KEEP+1); s<=seq && n<80; s++){
+    const x=sent.get(s); if(!x || now-x.at<900) continue;
+    x.at=now; n++; post(x.env);
+  }
 }
 function code4(){ return String(Math.floor(1000+Math.random()*9000)); }
 
@@ -274,24 +427,42 @@ function logErr(e){ errs.push(new Date().toTimeString().slice(0,8)+' '+(e && (e.
 function safe(f){ try{ f(); }catch(e){ logErr(e); } }
 window.addEventListener('error', e => logErr(e.error||e.message));
 const rx = window.__rx = {};
-function recv(raw){
-  if(DROP && Math.random()<DROP) return;  // テスト用：わざと取りこぼす
+let askedAt=0, behindAt=0;
+function ask(){ if(Date.now()-askedAt>500){ askedAt=Date.now(); note({t:'hb'}); } }  // 抜けを知らせて再送してもらう
+function recv(raw, link){
   let e; try{ e = JSON.parse(raw); }catch(_){ return; }
-  if(!e || e.f===ME || !e.o) return;
+  if(!e || !e.o) return;
+  if(e.f===ME){ if(link) link.echo(); return; }
+  if(DROP && Math.random()<DROP) return;  // テスト用：わざと取りこぼす
   const o = e.o;
   if(partner && e.f!==partner && o.t!=='probe' && !isBack(o)) return;      // 別の人の混線は無視
   if(o.t==='probe'){ if(role==='host') send({t:'taken', to:e.f}); return; }
   if(o.t==='taken'){ if(o.to===ME && role==='host' && !partner) rehost(); return; }
+  if(e.s===undefined){ gotNote(e); return; }
   const st = rx[e.f] || (rx[e.f] = {last:e.s-1, buf:new Map(), tm:null});
   if(e.s<=st.last || st.buf.has(e.s)) return;
   st.buf.set(e.s, {o, f:e.f});
   drain(st);
 }
+function gotNote(e){
+  if(e.f!==partner) return;
+  alive();
+  if(e.a && e.a[0]===ME && e.a[1]<seq) resend(e.a[1]);
+  const st = rx[partner]; if(!st) return;
+  if(e.q>st.last){           // まだ届いていない物がある。先に再送を受けてから状態を合わせる
+    ask(); behindAt = behindAt || Date.now();
+    if(Date.now()-behindAt < 6000) return;
+  } else behindAt = 0;
+  if(e.o.t!=='hb') onMsg(e.o);
+}
 function drain(st){
   while(st.buf.has(st.last+1)){ const x=st.buf.get(st.last+1); st.buf.delete(st.last+1); st.last++; handle(x.o, x.f); }
   if(!st.buf.size){ clearTimeout(st.tm); st.tm=null; return; }
-  if(!st.tm) st.tm = setTimeout(()=>{ st.tm=null; if(st.buf.size){ st.last=Math.min(...st.buf.keys())-1; drain(st); } }, 1200);
+  ask();
+  // 再送でも埋まらないほど古い抜けは飛ばす（状態の照合で直る）
+  if(!st.tm) st.tm = setTimeout(()=>{ st.tm=null; if(st.buf.size){ st.last=Math.min(...st.buf.keys())-1; drain(st); } }, 6000);
 }
+function alive(){ lastHb = Date.now(); $('warn').classList.add('hide'); }
 // 開き直した相手がもどってきた合図か
 function isBack(o){ return (o.t==='hello' || o.t==='rejoin') && !!peerKey && o.key===peerKey; }
 function handle(o, from){
@@ -304,53 +475,84 @@ function handle(o, from){
     partner=from; peerKey=o.key||''; clearInterval(helloT);
     if(saved){ const d=saved; saved=null; restore(d); }
   }
-  lastHb = Date.now(); $('warn').classList.add('hide');
-  if(o.t==='hb') return;
+  alive();
   onMsg(o);
 }
 
-function openNet(code, onReady){
-  topic = 'oekaki-futari/v4/room/'+code;
-  if(LOCAL){ bc = new BroadcastChannel(topic); bc.onmessage = ev => safe(() => recv(ev.data)); setTimeout(onReady, 50); return; }
-  if(!window.mqtt){ return fail('通信ライブラリが読み込めませんでした。再読み込みしてね。'); }
-  let ready=false;
-  const status = () => {
-    const n = upCount();
-    $('netStat').textContent = n ? `サーバー接続OK（${n}/${BROKERS.length}）` : 'サーバーに接続中…';
-    if(n && !ready){ ready=true; onReady(); }
-  };
-  clients = BROKERS.map(url => {
-    const c = mqtt.connect(url, {clientId:'of_'+ME+'_'+Math.random().toString(36).slice(2,6), reconnectPeriod:2000, connectTimeout:8000, keepalive:30, clean:true});
-    c.on('connect', () => { c.subscribe(topic, {qos:0}); status(); });
-    c.on('message', (t, msg) => safe(() => recv(msg.toString())));
-    c.on('close', status); c.on('offline', status); c.on('error', ()=>{});
-    return c;
-  });
-  status();
-  setTimeout(()=>{ if(!upCount()) $('netStat').textContent='サーバーにつながりません。電波や機内モードを確認して再読み込みしてね。'; }, 15000);
+// サーバー1つ分の接続。切れたら間隔をあけてつなぎ直す
+class Link {
+  constructor(url, onUp){ this.url=url; this.onUp=onUp; this.fails=0; this.up=false; this.open(); }
+  open(){
+    clearTimeout(this.tm); this.drop(); this.born=Date.now(); this.heard=0;
+    const c = this.c = mqtt.connect(this.url, {clientId:'of_'+ME+'_'+Math.random().toString(36).slice(2,8), reconnectPeriod:0, connectTimeout:9000, keepalive:20, clean:true});
+    const mine = f => (...a) => { if(this.c===c) safe(() => f(...a)); };
+    c.on('connect', mine(() => c.subscribe(topic, {qos:0}, mine(err => {
+      if(err) return this.retry();
+      this.up=true; this.heard=Date.now(); this.fails=0; this.onUp();
+    }))));
+    c.on('message', mine((_, msg) => recv(msg.toString(), this)));
+    c.on('close', mine(() => this.retry()));
+    c.on('error', () => {});
+  }
+  echo(){ this.heard=Date.now(); }
+  drop(){ this.up=false; const c=this.c; this.c=null; if(c) try{ c.end(true); }catch(e){} }
+  retry(){
+    this.drop(); clearTimeout(this.tm); netStat();
+    this.tm=setTimeout(() => this.open(), Math.min(15000, 500*2**this.fails++)*(.7+Math.random()*.6));
+  }
+  check(){ // 送った物が戻ってこない＝つながって見えるだけ
+    const now=Date.now();
+    if(this.up ? now-this.heard>8000 : this.c && now-this.born>12000) this.retry();
+  }
+  close(){ clearTimeout(this.tm); this.drop(); }
 }
-function closeNet(){ clients.forEach(c=>c.end(true)); clients=[]; if(bc){ bc.close(); bc=null; } }
+function netStat(){
+  $('netStat').textContent = LOCAL || !links.length || upCount() ? ''
+    : Date.now()-netAt>12000 ? 'つながりません。電波を確かめてください。自動でつなぎ直しています。' : '接続しています。';
+}
+let netAt=0;
+function openNet(code, onReady){
+  topic = 'oekaki-futari/v5/room/'+code; netAt=Date.now();
+  if(LOCAL){ bc = new BroadcastChannel(topic); bc.onmessage = ev => safe(() => recv(ev.data)); setTimeout(onReady, 50); return; }
+  if(!window.mqtt){ return fail('読み込みに失敗しました。ページを開き直してください。'); }
+  let ready=false;
+  const up = () => { netAt=Date.now(); netStat(); note({t:'hb'}); if(!ready){ ready=true; onReady(); } };
+  links = BROKERS.map(url => new Link(url, up));
+  netStat();
+}
+function closeNet(){ links.forEach(l=>l.close()); links=[]; if(bc){ bc.close(); bc=null; } }
+setInterval(() => { if(!links.length) return; note({t:'hb'}); links.forEach(l=>l.check()); netStat(); }, 2500);
+// 別のアプリから戻った、電波が戻った：古い接続は死んでいることが多いので、すぐ作り直す
+let hidAt=0;
+function wake(force){
+  if(!links.length) return;
+  if(force || Date.now()-hidAt>4000){ links.forEach(l => { l.fails=0; l.open(); }); netAt=Date.now(); netStat(); }
+  else note({t:'hb'});
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState==='hidden') hidAt=Date.now(); else wake(false); });
+window.addEventListener('pageshow', e => { if(e.persisted) wake(true); });
+window.addEventListener('online', () => wake(true));
 
 function host(){
   role='host'; peerKey=''; myKey=newKey();
   const code = room = code4();
-  showRoom(code, 'サーバーに接続中…');
+  showRoom(code, '接続しています。');
   openNet(code, () => {
     send({t:'probe'});   // 同じ番号の部屋がないか確認
-    $('roomStatus').textContent = '相手を待っています…この番号を伝えてね';
+    $('roomStatus').textContent = 'この番号を相手に伝えてください。';
   });
 }
 function rehost(){ closeNet(); Object.keys(rx).forEach(k=>delete rx[k]); host(); }
 function join(code){
   role='guest'; room=code; peerKey='';
-  const old=store.get('sess',null);
+  const old=store.get('sess5',null);
   myKey = old && old.room===code && old.role==='guest' ? old.key : newKey();
-  showRoom(code, 'サーバーに接続中…');
+  showRoom(code, '接続しています。');
   openNet(code, () => {
-    $('roomStatus').textContent = '部屋をさがしています…';
+    $('roomStatus').textContent = '部屋を探しています。';
     const hi = () => { if(!partner) send({t:'hello', key:myKey, name:myName()}); };
     hi(); helloT = setInterval(hi, 2000);
-    setTimeout(()=>{ if(!partner) $('roomStatus').textContent='部屋が見つかりません。番号と、相手が「部屋をつくる」画面のままか、2台とも同じバージョンか確認してね。'; }, 12000);
+    setTimeout(()=>{ if(!partner) $('roomStatus').textContent='まだ相手とつながりません。番号が合っていれば、相手が番号の画面にもどると自動でつながります。'; }, 10000);
   });
 }
 
@@ -360,25 +562,25 @@ function save(){
   if(!partner || !peerKey) return;
   const s = S.set && { set:S.set, r:S.r, phase:S.phase, ends:S.ends, sc:S.sc, used:[...S.used], names:S.names, limit:S.limit,
     ans:S.ans, len:S.len, aid:S.aid, free:S.free, hint1:S.hint1, t0:S.t0 };
-  store.set('sess', {room, role, key:myKey, peerKey, at:Date.now(), s, ops: S.set?ops:[]});
+  store.set('sess5', {room, role, key:myKey, peerKey, at:Date.now(), s, ops: S.set?ops:[]});
 }
 setInterval(() => safe(save), 3000);
 window.addEventListener('pagehide', () => safe(save));
 function resume(){
-  const d=store.get('sess',null); if(!d) return;
+  const d=store.get('sess5',null); if(!d) return;
   saved=d; role=d.role; room=d.room; myKey=d.key; peerKey=d.peerKey;
-  showRoom(room, 'サーバーに接続中…');
+  showRoom(room, '接続しています。');
   openNet(room, () => {
-    $('roomStatus').textContent='相手をさがしています…';
+    $('roomStatus').textContent='相手を探しています。';
     const hi = () => { if(!partner) send({t:'rejoin', key:myKey, name:myName()}); };
     hi(); helloT = setInterval(hi, 2000);
-    setTimeout(()=>{ if(!partner) $('roomStatus').textContent='相手が見つかりません。相手もこのページを開いているか確認してね。だめなら、2人ともページを開き直して新しい部屋を作ってね。'; }, 12000);
+    setTimeout(()=>{ if(!partner) $('roomStatus').textContent='相手につながりません。相手がページを閉じていたら、新しい部屋をつくってください。'; }, 12000);
   });
 }
 function restore(d){
   const s=d.s; if(!s) return;
   Object.assign(S, s, {used:new Set(s.used), ended:s.phase==='result'});
-  const g=store.get('gal',null); S.gal = g && g.gid===s.set.gid ? g.g : [];
+  const g=store.get('gal5',null); S.gal = g && g.gid===s.set.gid ? g.g : [];
   ops.length=0; ops.push(...(d.ops||[]));
   $('lobby').classList.add('hide'); $('game').classList.remove('hide');
   roundUI(); redraw();
@@ -387,7 +589,7 @@ function restore(d){
   else if(s.phase==='final') final();
 }
 $('btnBack').onclick = () => { awake(); resume(); };
-{ const d=store.get('sess',null);
+{ const d=store.get('sess5',null);
   if(d && d.peerKey && Date.now()-d.at<3*3600e3 && !(d.s && d.s.phase==='final')) $('backBox').classList.remove('hide'); }
 
 /* ---------- 画面を消さない ---------- */
@@ -406,7 +608,7 @@ setInterval(() => safe(() => {
   const b = {t:'st', gid:S.set.gid, r:S.r, ph:S.phase, ends:S.ends};
   if(role==='host') b.set = S.set;
   if(d && S.phase==='draw') { b.go = {r:S.r, aid:S.aid, len:S.len, free:!!(S.ans&&S.ans.free), el:(Date.now()-S.t0)/1000, h:S.hint1}; b.n = sig(); b.busy = !!cur; }
-  send(b);
+  note(b);
 }), 1500);
 function reconcile(o){
   if(o.set && o.gid && (!S.set || S.set.gid!==o.gid)) { startGame(o.set); }
@@ -430,25 +632,26 @@ function catchUp(o){
 // 相手の生存確認
 setInterval(()=>{
   if(!partner) return;
-  send({t:'hb'});
-  if(Date.now()-lastHb > 10000) { $('warnTxt').textContent = upCount()||LOCAL ? '相手からの通信が途切れています…（相手がページを開き直したら「さっきの部屋にもどる」を押してもらってね）' : 'サーバーとの接続が切れました。再接続中…'; $('warn').classList.remove('hide'); }
-}, 4000);
+  if(Date.now()-lastHb > 9000) { $('warnTxt').textContent = upCount()||LOCAL ? '相手の通信が切れています。開き直したときは「さっきの続きにもどる」で再開できます。' : '通信が切れました。つなぎ直しています。'; $('warn').classList.remove('hide'); }
+}, 2000);
 function fail(t){ $('bannerTxt').textContent=t; $('banner').classList.remove('hide'); }
 $('btnBannerOk').onclick = () => location.reload();
 
 function showRoom(code, st){
+  document.body.classList.toggle('guest', role==='guest'); $('nameBox').classList.add('hide');
   $('startBox').classList.add('hide'); $('backBox').classList.add('hide'); $('roomBox').classList.remove('hide');
   $('roomCode').textContent = code; $('roomStatus').textContent = st;
 }
-const myName = () => $('myName').value.trim() || (role==='host'?'ホスト':'ゲスト');
+const myName = () => $('myName').value.trim() || (role==='host'?'赤':'青');
 
 $('btnHost').onclick = () => { awake(); host(); };
 $('roundLbl').onclick = () => $('ver').onclick();
 $('ver').onclick = () => { const d=$('diag'); d.classList.toggle('hide');
-  d.textContent = 'ID '+ME+' / 相手 '+(partner||'-')+'\n'+BROKERS.map((u,i)=>(clients[i]&&clients[i].connected?'○ ':'× ')+u).join('\n')+'\nエラー:\n'+(errs.join('\n')||'なし'); };
+  d.textContent = 'ID '+ME+' / 相手 '+(partner||'-')+'\n'+BROKERS.map((u,i)=>(links[i]&&links[i].up?'○ ':'× ')+u).join('\n')+'\nエラー:\n'+(errs.join('\n')||'なし'); };
 $('btnJoin').onclick = () => { const c=$('joinCode').value.replace(/\D/g,''); if(c.length===4){ awake(); join(c); } else $('joinCode').focus(); };
 
 /* ---------- ゲーム状態 ---------- */
+window.__links=()=>links;
 const S = window.__S = { names:{host:'',guest:''}, set:null, r:0, sc:{host:0,guest:0}, used:new Set(), gal:[], phase:'lobby',
   ans:null, len:0, limit:90, t0:0, timer:null, hint1:'', ended:false, ends:[], aid:'' };
 const other = r => r==='host'?'guest':'host';
@@ -461,12 +664,12 @@ function onMsg(m){
       if(role!=='host') return;
       connected=true; if(!S.set){ S.names.guest=m.name; S.names.host=myName(); }
       send({t:'welcome', to:partner, key:myKey, name:myName()}); save();
-      $('roomStatus').textContent = m.name+' さんが入りました！';
-      $('setBox').classList.remove('hide'); $('setWho').textContent='';
+      $('roomStatus').textContent = m.name+'さんが入りました。';
+      $('setBox').classList.remove('hide');
       break;
     case 'welcome':
       connected=true; if(!S.set){ S.names.host=m.name; S.names.guest=myName(); } save();
-      $('roomStatus').textContent = m.name+' さんの部屋に入りました。スタートを待ってね';
+      $('roomStatus').textContent = m.name+'さんの部屋に入りました。始まるまで待ってください。';
       break;
     case 'rejoin': send({t:'resume', to:partner, key:myKey, name:myName()}); // 続けて下も実行
     case 'resume':
@@ -474,17 +677,18 @@ function onMsg(m){
       if(!S.set){
         S.names[other(role)]=m.name; S.names[role]=myName();
         if(role==='host') $('setBox').classList.remove('hide');
-        $('roomStatus').textContent = m.name+' さんとまたつながりました！'+(role==='guest'?'スタートを待ってね':'');
+        $('roomStatus').textContent = m.name+'さんとつながりました。'+(role==='guest'?'始まるまで待ってください。':'');
       }
       save(); break;
+    case 'rates': mergeRates(m.l); drawRates(); break;
     case 'start': if(!S.set || S.set.gid!==m.set.gid) startGame(m.set); break;
     case 'st': reconcile(m); break;
     case 'need': if(iDraw() && m.r===S.r && S.phase==='draw') send({t:'dsync', r:S.r, ops}); break;
     case 'dsync': if(!iDraw() && m.r===S.r){ ops.length=0; ops.push(...m.ops); rcur=null; rsnap=null; redraw(); } break;
     case 'go': roundGo(m); break;
-    case 'hint': S.hint1=m.c; renderTopic(); break;
-    case 'guess': if(iDraw()) judge(m.text); break;
-    case 'glog': addLog(m.text, m.ok, false); break;
+    case 'hint': if(m.r===S.r) S.hint1=m.c; renderTopic(); break;
+    case 'guess': if(iDraw() && m.r===S.r) judge(m.text); break;
+    case 'glog': if(m.r===S.r) addLog(m.text, m.ok, false); break;
     case 'end': roundEnd(m); break;
     case 'next': if(m.r===S.r+1) nextRound(m.r); break;
     default: if(m.t && m.t[0]==='d') applyRemote(m);
@@ -492,15 +696,12 @@ function onMsg(m){
 }
 
 $('btnStart').onclick = () => {
-  const mode = document.querySelector('input[name=mode]:checked').value;
-  const set = { gid:Date.now()+'', mode, time:+$('optTime').value, rounds:+$('optRounds').value, extra: parseExtra($('optExtra').value), names:S.names };
+  const rounds=+$('optRounds').value;
+  const set = { gid:Date.now()+'', level:document.querySelector('input[name=level]:checked').value, time:+$('optTime').value, rounds, pairAt:Math.floor(Math.random()*rounds), extra: parseExtra($('optExtra').value), names:S.names };
   send({t:'start', set}); startGame(set);
 };
 
-function pool(){
-  const m = MODES.find(x=>x.id===S.set.mode) || MODES[0];
-  return m.words.concat(S.set.extra||[]);
-}
+function pool(){ return BANK.concat((S.set.extra||[]).map(w => ({...w, cat:'じぶん', lv:2, own:true}))); }
 function startGame(set){
   S.set=set; S.names=set.names; S.r=0; S.sc={host:0,guest:0}; S.used=new Set(); S.gal=[]; S.ends=[]; S.limit=set.time;
   $('lobby').classList.add('hide'); $('game').classList.remove('hide');
@@ -510,7 +711,7 @@ function startGame(set){
 function startRound(){
   S.phase='pick'; S.ans=null; S.len=0; S.hint1=''; S.aid=''; S.ended=false; S.showLen=false;
   ops.length=0; cur=null; buf=[]; rcur=null; redraw();
-  roundUI(); save();
+  roundUI(); save(); sendRates();
 }
 function roundUI(){
   clearInterval(S.timer); $('timerBar').style.width='100%'; $('timer').classList.remove('low');
@@ -519,20 +720,37 @@ function roundUI(){
   $('roundLbl').textContent = `${S.r+1} / ${S.set.rounds}`;
   renderScores();
   const d = iDraw();
+  document.body.classList.add('playing');
+  document.body.classList.toggle('turn-guest', drawerOf(S.r)==='guest');
+  drawRates();
   $('game').classList.toggle('draw', d);
   $('drawUI').classList.toggle('hide', !d); $('guessUI').classList.toggle('hide', d); $('btnPass').classList.toggle('hide', !d);
-  if(d){ $('topic').innerHTML='お題をえらんでね'; if(S.phase==='pick') showPicks(); }
-  else { $('topic').innerHTML = `<small>${esc(S.names[other(role)])} さんがお題をえらんでいます…</small>`; }
+  if(d){ $('topic').innerHTML=''; if(S.phase==='pick') showPicks(); }
+  else { $('topic').innerHTML = `<small>${esc(S.names[other(role)])}さんがお題を選んでいます</small>`; }
 }
+let picks=[], pairShown='';
 function showPicks(){
-  const all = pool(), fresh = all.filter(w=>!S.used.has(w.disp));
-  const src = fresh.length>=3 ? fresh : all;
-  const ch = []; while(ch.length<3 && ch.length<src.length){ const w=src[Math.floor(Math.random()*src.length)]; if(!ch.includes(w)) ch.push(w); }
-  $('picks').innerHTML = ch.map((w,i)=>`<button data-i="${i}">${esc(w.disp)}</button>`).join('');
-  $('picks').querySelectorAll('button').forEach(b=> b.onclick = () => choose(ch[+b.dataset.i]));
+  const wt=weigher(), all=pool(), key=S.set.gid+'/'+S.r;
+  picks=[];
+  // ふたりに関係するお題は、1ゲームに1回だけ候補に混ぜる
+  if(S.r===S.set.pairAt && pairShown!==key){ pairShown=key; const w=draw1(PAIR, [], wt); if(w) picks.push(w); }
+  while(picks.length<3){ const w=draw1(all, picks, wt); if(!w) break; picks.push(w); }
+  picks.sort(()=>Math.random()-.5);
+  drawPicks();
   $('freeIn').value=''; $('freeRead').value='';
   $('mPick').classList.remove('hide');
 }
+function drawPicks(){
+  $('picks').innerHTML = picks.map((w,i)=>`<div><button class="w" data-i="${i}">${esc(w.disp)}</button><button class="ng" data-ng="${i}" aria-label="${esc(w.disp)}はもう出さない">もう出さない</button></div>`).join('');
+}
+$('picks').onclick = e => {
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.ng===undefined) return choose(picks[+b.dataset.i]);
+  const i=+b.dataset.ng; vote(picks[i].disp,'ng');
+  const w=draw1(pool(), picks, weigher());
+  if(w) picks[i]=w; else picks.splice(i,1);
+  drawPicks();
+};
 $('btnReroll').onclick = showPicks;
 $('btnFree').onclick = () => {
   const d=$('freeIn').value.trim(); if(!d) return $('freeIn').focus();
@@ -547,17 +765,17 @@ function choose(w){
 function roundGo(m){
   if(m.r!==S.r || S.phase==='result' || S.phase==='final' || (S.phase==='draw' && m.aid===S.aid)) return;
   if(S.phase==='draw') S.hint1='';
-  S.phase='draw'; S.aid=m.aid; S.len=Math.min(40, +m.len||0); S.t0=Date.now()-(m.el||0)*1000; S.free=m.free; if(m.h) S.hint1=m.h;
+  S.phase='draw'; drawRates(); S.aid=m.aid; S.len=Math.min(40, +m.len||0); S.t0=Date.now()-(m.el||0)*1000; S.free=m.free; if(m.h) S.hint1=m.h;
   renderTopic();
   clearInterval(S.timer); S.timer=setInterval(tick, 250);
   save();
   if(!iDraw()) setTimeout(()=>$('guessIn').focus(), 50);
 }
 function renderTopic(){
-  if(iDraw()) $('topic').innerHTML = `お題：${esc(S.ans.disp)}`;
+  if(iDraw()) $('topic').innerHTML = esc(S.ans.disp);
   else {
     const blanks = Array.from({length:S.len},(_,i)=> i===0&&S.hint1 ? esc(S.hint1) : '＿').join('');
-    $('topic').innerHTML = `${S.free?'<small>フリーお題 </small>':''}${S.showLen||S.hint1?blanks+` <small>(${S.len}文字)</small>`:'<small>なにを描いてるかな？</small>'}`;
+    $('topic').innerHTML = `${S.free?'<small>自作のお題</small>':''}${S.showLen||S.hint1?blanks+` <small>${S.len}文字</small>`:'<small>答えは何回でも送れます</small>'}`;
   }
 }
 function tick(){
@@ -583,8 +801,8 @@ function judge(text){
 }
 function addLog(text, ok, mine){
   const d=document.createElement('div');
-  const s=document.createElement('span'); s.textContent=(ok?'⭕ ':'')+text; if(ok) s.className='ok'; d.appendChild(s);
-  if(mine && !ok){ const b=document.createElement('button'); b.textContent='正解にする'; b.onclick=()=>{ if(S.phase==='draw'){ send({t:'glog',text:text+'（正解に）',ok:true}); finish(true);} }; d.appendChild(b); }
+  const s=document.createElement('span'); s.textContent=text+(ok?'　正解':''); if(ok) s.className='ok'; d.appendChild(s);
+  if(mine && !ok){ const b=document.createElement('button'); b.textContent='正解にする'; b.onclick=()=>{ if(S.phase==='draw'){ send({t:'glog',text,ok:true}); finish(true);} }; d.appendChild(b); }
   $('log').prepend(d);
 }
 $('btnPass').onclick = () => { if(S.phase==='draw') finish(false, true); };
@@ -592,7 +810,7 @@ function finish(ok, gave){
   if(S.ended) return; S.ended=true;
   const el=(Date.now()-S.t0)/1000, rem=Math.max(0,S.limit-el);
   const gp = ok ? Math.round(30 + 70*rem/S.limit) : 0, dp = ok ? Math.round(gp*0.6) : 0;
-  const m={t:'end', r:S.r, ok, gave:!!gave, ans:S.ans.disp, gp, dp, sec:Math.round(el)};
+  const m={t:'end', r:S.r, ok, gave:!!gave, free:!!S.ans.free, ans:S.ans.disp, gp, dp, sec:Math.round(el)};
   send(m); roundEnd(m);
 }
 function roundEnd(m){
@@ -602,18 +820,20 @@ function roundEnd(m){
   S.sc[gu]+=m.gp; S.sc[dr]+=m.dp; S.used.add(m.ans);
   const img = cv.toDataURL('image/png');
   S.gal.push({ans:m.ans, img, by:S.names[dr], ok:m.ok});
-  store.set('gal', {gid:S.set.gid, g:S.gal});
+  store.set('seen', [m.ans, ...store.get('seen',[]).filter(x=>x!==m.ans)].slice(0,60));
+  store.set('gal5', {gid:S.set.gid, g:S.gal});
   showResult(m); save();
 }
 function showResult(m){
   const dr=drawerOf(S.r), gu=other(dr), img=(S.gal[S.r]||{}).img||'';
   $('mPick').classList.add('hide');
-  renderScores();
-  $('resHead').textContent = m.ok ? `🎉 ${S.names[gu]} さん正解！（${m.sec}秒）` : m.gave ? 'ギブアップ！こたえは…' : 'ざんねん…時間切れ';
+  renderScores(); drawRates();
+  $('resBox').classList.toggle('ok', !!m.ok);
+  $('resHead').textContent = m.ok ? `${S.names[gu]}さん、${m.sec}秒で正解` : m.gave ? 'ギブアップ。答えは' : '時間切れ。答えは';
   $('resAns').textContent = m.ans;
   $('resImg').src = img;
-  $('resPts').textContent = m.ok ? `${S.names[gu]} +${m.gp}　/　${S.names[dr]}（描いた人） +${m.dp}` : '今回は0点';
-  $('btnNext').textContent = S.r+1>=S.set.rounds ? 'けっかを見る' : 'つぎへ';
+  $('resPts').textContent = m.ok ? `${S.names[gu]} +${m.gp}点、描いた${S.names[dr]} +${m.dp}点` : '';
+  $('btnNext').textContent = S.r+1>=S.set.rounds ? '結果を見る' : '次へ';
   $('mResult').classList.remove('hide');
 }
 $('btnNext').onclick = () => { const r=S.r+1; send({t:'next', r}); nextRound(r); };
@@ -625,17 +845,17 @@ function nextRound(r){
 function final(){
   S.phase='final'; $('mResult').classList.add('hide');
   const h=S.sc.host, g=S.sc.guest;
-  $('finWin').textContent = h===g ? 'ひきわけ！' : `${S.names[h>g?'host':'guest']} さんの勝ち！`;
-  $('finSc').textContent = `${S.names.host} ${h}点　/　${S.names.guest} ${g}点`;
-  $('gal').innerHTML = S.gal.map((x,i)=>`<figure><img src="${x.img}" alt=""><figcaption>${x.ok?'⭕':'❌'} ${esc(x.ans)}<br><small>by ${esc(x.by)}</small></figcaption></figure>`).join('');
+  $('finWin').textContent = h===g ? '引き分け' : `${S.names[h>g?'host':'guest']}さんの勝ち`;
+  $('finSc').textContent = `${S.names.host} ${h}点、${S.names.guest} ${g}点`;
+  $('gal').innerHTML = S.gal.map((x,i)=>`<figure><img src="${x.img}" alt=""><figcaption><b>${esc(x.ans)}</b><small>${esc(x.by)}の絵　${x.ok?'<span class="ok">正解</span>':'当たらず'}</small></figcaption></figure>`).join('');
   $('btnAgain').classList.toggle('hide', role!=='host');
   $('mFinal').classList.remove('hide');
   save();
 }
-$('btnAgain').onclick = () => { const set={...S.set, gid:Date.now()+''}; send({t:'start', set}); startGame(set); };
+$('btnAgain').onclick = () => { const set={...S.set, gid:Date.now()+'', pairAt:Math.floor(Math.random()*S.set.rounds)}; send({t:'start', set}); startGame(set); };
 function renderScores(){
   const dr = drawerOf(S.r);
-  $('scores').innerHTML = ['host','guest'].map(k=>`<span class="${k===dr?'dr':''}">${k===dr?'✏️':''}${esc(S.names[k])} ${S.sc[k]}${k===role?'（あなた）':''}</span>`).join('');
+  $('scores').innerHTML = ['host','guest'].map(k=>`<span class="${k===dr?'dr':''}"><b>${esc(S.names[k])}</b><i>${S.sc[k]}点</i></span>`).join('');
 }
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
@@ -643,12 +863,12 @@ function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const cv=$('cv'), ctx=cv.getContext('2d', {willReadFrequently:true}), W=cv.width;
 const COLORS=['#1a1a1a','#5b5b5b','#a8a8a8','#ffffff','#7a4a1e','#c68642','#f5cfa8','#e60012','#ff6b81','#ffc0cb','#ff7f00','#ffd400',
               '#fff38a','#b5d334','#2e9e44','#0f5e3a','#6b8e23','#5ec8e5','#1e6fd9','#1b2a78','#7b4fc9','#c9a0ff','#e07bb5','#d4a017'];
-const TOOLS=[['pen','ペン'],['pencil','えんぴつ'],['marker','マーカー'],['fill','バケツ'],['eraser','消しゴム'],['undo','↶ もどす'],['clear','全消し']];
+const TOOLS=[['pen','ペン'],['pencil','えんぴつ'],['marker','マーカー'],['fill','バケツ'],['eraser','消しゴム'],['undo','ひとつ戻す'],['clear','全部消す']];
 const SIZES=[2,5,10,20,40];
 let tool='pen', color='#1a1a1a', size=5;
 const ops=[]; let cur=null, buf=[], sid=0;
 
-$('tools').innerHTML = TOOLS.map(([k,n])=>`<button data-k="${k}" class="${k===tool?'on':''}">${n}</button>`).join('');
+$('tools').innerHTML = TOOLS.map(([k,n])=>`<button data-k="${k}" class="${k===tool?'on':k==='undo'||k==='clear'?'act':''}">${n}</button>`).join('');
 $('sizes').innerHTML = SIZES.map(s=>`<button data-s="${s}" class="${s===size?'on':''}" aria-label="太さ${s}"><i style="width:${Math.min(28,Math.max(4,s*.7))}px;height:${Math.min(28,Math.max(4,s*.7))}px"></i></button>`).join('');
 $('colors').innerHTML = COLORS.map(c=>`<button data-c="${c}" style="background:${c}" class="${c===color?'on':''}" aria-label="${c}"></button>`).join('');
 $('tools').onclick = e => { const b=e.target.closest('button'); if(!b) return; const k=b.dataset.k;
@@ -744,7 +964,7 @@ setInterval(flush, 120);
 // 受信側
 let rcur=null, rsnap=null;
 function applyRemote(m){
-  if(iDraw()) return;
+  if(iDraw() || m.r!==S.r) return;
   lastDraw=Date.now();
   if(m.t==='dbeg'){ rcur={k:m.k,c:m.c,w:m.w,seed:m.seed,p:[m.p],id:m.id}; ops.push(rcur);
     if(rcur.k==='marker'){ rsnap=ctx.getImageData(0,0,W,W); drawMarkerWhole(rcur);} else seg(rcur,0); }
@@ -758,6 +978,7 @@ function applyRemote(m){
   else if(m.t==='dclear'){ ops.push({k:'clear'}); redraw(); }
 }
 redraw();
+drawRates();
 
 }
 </script>
