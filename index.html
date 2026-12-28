@@ -46,6 +46,14 @@ h1{color:#fff;font-size:34px;line-height:1.1;margin:18px 0 6px;font-weight:800}
 .timer.low i{background:var(--acc)}
 .topic{background:var(--paper);border-radius:14px;padding:8px 12px;font-weight:800;font-size:20px;text-align:center;letter-spacing:.06em}
 .topic small{font-size:13px;color:#5d6b57;letter-spacing:0;font-weight:500}
+.toprow{display:flex;gap:8px}
+.toprow .topic{flex:1}
+.toprow button{flex:0 0 auto;font-size:13px;padding:0 10px}
+.log:empty{display:none}
+#game.draw .cv{width:min(100%,max(250px,calc(100vh - 352px)));width:min(100%,max(250px,calc(100dvh - 352px)));margin:0 auto}
+#game.draw .tray{padding:6px 8px;gap:6px}
+#game.draw .sizes button{min-height:36px}
+#game.draw .tools button{min-height:42px;font-size:13px;padding:0 2px}
 .cv{position:relative;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 4px 0 rgba(0,0,0,.25);aspect-ratio:1/1;width:100%}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 .tray{background:var(--wood);border-radius:14px;padding:8px;display:grid;gap:8px}
@@ -92,7 +100,13 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 
   <div class="card">
     <h2>なまえ</h2>
-    <input id="myName" maxlength="10" placeholder="例：まさや">
+    <input id="myName" maxlength="10" placeholder="例：たろう">
+  </div>
+
+  <div class="card hide" id="backBox">
+    <h2>とちゅうの部屋があります</h2>
+    <button class="main" id="btnBack" style="width:100%">さっきの部屋にもどる</button>
+    <p class="note">相手がページを開いたままなら、続きから遊べます。</p>
   </div>
 
   <div class="card" id="startBox">
@@ -129,7 +143,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     <button class="main" id="btnStart" style="width:100%;margin-top:12px">スタート</button>
   </div>
 
-  <p class="note" style="color:#cfe6c4">Wi-Fiでもモバイル回線でも遊べます（中継サーバー経由）。<br><span id="ver">バージョン 3</span>　※2台とも同じバージョンで遊んでね</p>
+  <p class="note" style="color:#cfe6c4">Wi-Fiでもモバイル回線でも遊べます（中継サーバー経由）。<br><span id="ver">バージョン 4</span>　※2台とも同じバージョンで遊んでね</p>
 </div>
 
 <!-- ===== ゲーム ===== -->
@@ -139,7 +153,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     <span class="sc" id="scores"></span>
   </div>
   <div class="timer" id="timer"><i id="timerBar"></i></div>
-  <div class="topic" id="topic">…</div>
+  <div class="toprow"><div class="topic" id="topic">…</div><button class="sub hide" id="btnPass">ギブアップ</button></div>
   <div class="cv"><canvas id="cv" width="720" height="720"></canvas></div>
 
   <div id="drawUI" class="tray hide">
@@ -156,9 +170,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   </div>
 
   <div class="log" id="log"></div>
-  <div class="row" id="drawerBtns">
-    <button class="sub hide" id="btnPass">ギブアップ</button>
-  </div>
 </div>
 
 <!-- ===== モーダル ===== -->
@@ -194,17 +205,18 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 <div class="banner hide" id="warn" style="background:#b8860b"><span id="warnTxt"></span></div>
 <div class="banner hide" id="banner"><span id="bannerTxt"></span><button id="btnBannerOk">ロビーへ</button></div>
 
-<script src="words.js?v=3"></script>
-<script src="mqtt.min.js?v=3"></script>
+<script src="words.js?v=4"></script>
+<script src="mqtt.min.js?v=4"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
 const LOCAL = location.hash === '#local'; // 同じブラウザの2タブでテストする用
 
 /* ---------- 保存 ---------- */
+const box = LOCAL ? sessionStorage : localStorage; // テスト用の2タブは別々に保存
 const store = {
-  get(k, d){ try{ const v = localStorage.getItem('of_'+k); return v==null?d:JSON.parse(v) }catch(e){ return d } },
-  set(k, v){ try{ localStorage.setItem('of_'+k, JSON.stringify(v)) }catch(e){} }
+  get(k, d){ try{ const v = box.getItem('of_'+k); return v==null?d:JSON.parse(v) }catch(e){ return d } },
+  set(k, v){ try{ box.setItem('of_'+k, JSON.stringify(v)) }catch(e){} }
 };
 $('myName').value = store.get('name', '');
 $('optExtra').value = store.get('extra', '');
@@ -245,6 +257,8 @@ const BROKERS = qs.get('broker') ? qs.get('broker').split(',') : [
 ];
 const DROP = +qs.get('drop')||0;
 const ME = Math.random().toString(36).slice(2,10);
+// myKey/peerKey：ページを開き直しても同じ人だと分かるための合言葉（部屋ごと）
+let room='', myKey='', peerKey='', saved=null;
 let role=null, connected=false, partner=null, topic='', seq=0, clients=[], bc=null, lastHb=0, helloT=null;
 function upCount(){ return clients.filter(c=>c.connected).length; }
 window.__seq=()=>seq; window.__me=ME;
@@ -265,8 +279,8 @@ function recv(raw){
   let e; try{ e = JSON.parse(raw); }catch(_){ return; }
   if(!e || e.f===ME || !e.o) return;
   const o = e.o;
-  if(partner && e.f!==partner && o.t!=='probe') return;      // 別の人の混線は無視
-  if(o.t==='probe'){ if(role==='host' && !partner) send({t:'taken', to:e.f}); return; }
+  if(partner && e.f!==partner && o.t!=='probe' && !isBack(o)) return;      // 別の人の混線は無視
+  if(o.t==='probe'){ if(role==='host') send({t:'taken', to:e.f}); return; }
   if(o.t==='taken'){ if(o.to===ME && role==='host' && !partner) rehost(); return; }
   const st = rx[e.f] || (rx[e.f] = {last:e.s-1, buf:new Map(), tm:null});
   if(e.s<=st.last || st.buf.has(e.s)) return;
@@ -278,16 +292,25 @@ function drain(st){
   if(!st.buf.size){ clearTimeout(st.tm); st.tm=null; return; }
   if(!st.tm) st.tm = setTimeout(()=>{ st.tm=null; if(st.buf.size){ st.last=Math.min(...st.buf.keys())-1; drain(st); } }, 1200);
 }
+// 開き直した相手がもどってきた合図か
+function isBack(o){ return (o.t==='hello' || o.t==='rejoin') && !!peerKey && o.key===peerKey; }
 function handle(o, from){
+  if(from!==partner){
+    const ok = isBack(o)
+      || (!partner && o.t==='hello' && role==='host' && !peerKey)
+      || (!partner && o.t==='welcome' && role==='guest' && o.to===ME)
+      || (!partner && o.t==='resume' && o.to===ME && !!peerKey && o.key===peerKey);
+    if(!ok) return;
+    partner=from; peerKey=o.key||''; clearInterval(helloT);
+    if(saved){ const d=saved; saved=null; restore(d); }
+  }
   lastHb = Date.now(); $('warn').classList.add('hide');
-  if(o.t==='hello' && role==='host'){ if(partner && partner!==from) return; partner=from; }
-  if(o.t==='welcome' && role==='guest'){ if(partner && partner!==from) return; partner=from; clearInterval(helloT); }
   if(o.t==='hb') return;
   onMsg(o);
 }
 
 function openNet(code, onReady){
-  topic = 'oekaki-futari/v2/room/'+code;
+  topic = 'oekaki-futari/v4/room/'+code;
   if(LOCAL){ bc = new BroadcastChannel(topic); bc.onmessage = ev => safe(() => recv(ev.data)); setTimeout(onReady, 50); return; }
   if(!window.mqtt){ return fail('通信ライブラリが読み込めませんでした。再読み込みしてね。'); }
   let ready=false;
@@ -309,8 +332,8 @@ function openNet(code, onReady){
 function closeNet(){ clients.forEach(c=>c.end(true)); clients=[]; if(bc){ bc.close(); bc=null; } }
 
 function host(){
-  role='host';
-  const code = code4();
+  role='host'; peerKey=''; myKey=newKey();
+  const code = room = code4();
   showRoom(code, 'サーバーに接続中…');
   openNet(code, () => {
     send({t:'probe'});   // 同じ番号の部屋がないか確認
@@ -319,62 +342,115 @@ function host(){
 }
 function rehost(){ closeNet(); Object.keys(rx).forEach(k=>delete rx[k]); host(); }
 function join(code){
-  role='guest';
+  role='guest'; room=code; peerKey='';
+  const old=store.get('sess',null);
+  myKey = old && old.room===code && old.role==='guest' ? old.key : newKey();
   showRoom(code, 'サーバーに接続中…');
   openNet(code, () => {
     $('roomStatus').textContent = '部屋をさがしています…';
-    const hi = () => { if(!partner) send({t:'hello', name:myName()}); };
+    const hi = () => { if(!partner) send({t:'hello', key:myKey, name:myName()}); };
     hi(); helloT = setInterval(hi, 2000);
-    setTimeout(()=>{ if(!partner) $('roomStatus').textContent='部屋が見つかりません。番号と、相手が「部屋をつくる」画面のままか確認してね。'; }, 12000);
+    setTimeout(()=>{ if(!partner) $('roomStatus').textContent='部屋が見つかりません。番号と、相手が「部屋をつくる」画面のままか、2台とも同じバージョンか確認してね。'; }, 12000);
   });
 }
+
+/* ---------- とちゅうの部屋にもどる ---------- */
+function newKey(){ return Math.random().toString(36).slice(2,12)+Math.random().toString(36).slice(2,6); }
+function save(){
+  if(!partner || !peerKey) return;
+  const s = S.set && { set:S.set, r:S.r, phase:S.phase, ends:S.ends, sc:S.sc, used:[...S.used], names:S.names, limit:S.limit,
+    ans:S.ans, len:S.len, aid:S.aid, free:S.free, hint1:S.hint1, t0:S.t0 };
+  store.set('sess', {room, role, key:myKey, peerKey, at:Date.now(), s, ops: S.set?ops:[]});
+}
+setInterval(() => safe(save), 3000);
+window.addEventListener('pagehide', () => safe(save));
+function resume(){
+  const d=store.get('sess',null); if(!d) return;
+  saved=d; role=d.role; room=d.room; myKey=d.key; peerKey=d.peerKey;
+  showRoom(room, 'サーバーに接続中…');
+  openNet(room, () => {
+    $('roomStatus').textContent='相手をさがしています…';
+    const hi = () => { if(!partner) send({t:'rejoin', key:myKey, name:myName()}); };
+    hi(); helloT = setInterval(hi, 2000);
+    setTimeout(()=>{ if(!partner) $('roomStatus').textContent='相手が見つかりません。相手もこのページを開いているか確認してね。だめなら、2人ともページを開き直して新しい部屋を作ってね。'; }, 12000);
+  });
+}
+function restore(d){
+  const s=d.s; if(!s) return;
+  Object.assign(S, s, {used:new Set(s.used), ended:s.phase==='result'});
+  const g=store.get('gal',null); S.gal = g && g.gid===s.set.gid ? g.g : [];
+  ops.length=0; ops.push(...(d.ops||[]));
+  $('lobby').classList.add('hide'); $('game').classList.remove('hide');
+  roundUI(); redraw();
+  if(s.phase==='draw'){ S.phase='pick'; roundGo({r:s.r, len:s.len, free:s.free, aid:s.aid, h:s.hint1, el:(Date.now()-s.t0)/1000}); }
+  else if(s.phase==='result') showResult(S.ends[s.r]);
+  else if(s.phase==='final') final();
+}
+$('btnBack').onclick = () => { awake(); resume(); };
+{ const d=store.get('sess',null);
+  if(d && d.peerKey && Date.now()-d.at<3*3600e3 && !(d.s && d.s.phase==='final')) $('backBox').classList.remove('hide'); }
+
+/* ---------- 画面を消さない ---------- */
+let wl=null, wantAwake=false;
+async function awake(){
+  wantAwake=true;
+  try{ if(navigator.wakeLock && document.visibilityState==='visible' && (!wl || wl.released)) wl=await navigator.wakeLock.request('screen'); }catch(e){}
+}
+document.addEventListener('visibilitychange', () => { if(wantAwake && document.visibilityState==='visible') awake(); });
 // 状態の照合（ゲームの状態を2秒ごとに送り合い、ずれを自動で直す）
 let lastDraw=0, lastNeed=0;
 function sig(){ let n=ops.length*100000; for(const o of ops) if(o.p) n+=o.p.length; return n; }
 setInterval(() => safe(() => {
   if(!partner || !S.set) return;
   const d = iDraw();
-  const b = {t:'st', gid:S.set.gid, r:S.r, ph:S.phase};
+  const b = {t:'st', gid:S.set.gid, r:S.r, ph:S.phase, ends:S.ends};
   if(role==='host') b.set = S.set;
-  if(d && S.phase==='draw') { b.go = {r:S.r, len:S.len, free:!!(S.ans&&S.ans.free), el:(Date.now()-S.t0)/1000, h:S.hint1}; b.n = sig(); b.busy = !!cur; }
-  if(d && S.phase==='result' && S.lastEnd) b.end = S.lastEnd;
+  if(d && S.phase==='draw') { b.go = {r:S.r, aid:S.aid, len:S.len, free:!!(S.ans&&S.ans.free), el:(Date.now()-S.t0)/1000, h:S.hint1}; b.n = sig(); b.busy = !!cur; }
   send(b);
 }), 1500);
 function reconcile(o){
   if(o.set && o.gid && (!S.set || S.set.gid!==o.gid)) { startGame(o.set); }
   if(!S.set || o.gid!==S.set.gid) return;
-  if((o.ph==='final' || o.r>S.r) && S.phase==='result') { nextRound(o.ph==='final' ? S.set.rounds : o.r); return; }
+  catchUp(o);
   if(o.r!==S.r || iDraw()) return;
-  if(o.go && S.phase==='pick') roundGo(o.go);
-  if(o.end && S.phase!=='result') roundEnd(o.end);
-  if(o.ph==='draw' && S.phase==='draw' && !o.busy && !rcur && Date.now()-lastDraw>800 && o.n!==sig() && Date.now()-lastNeed>1500){
+  if(o.go) roundGo(o.go);
+  if(o.ph==='draw' && S.phase==='draw' && !o.busy && Date.now()-lastDraw>800 && o.n!==sig() && Date.now()-lastNeed>1500){
     lastNeed=Date.now(); send({t:'need', r:S.r});
+  }
+}
+// 通信が切れている間に相手が先へ進んでいたら、終わったラウンドを順に取り込んで追いつく
+function catchUp(o){
+  const goal = o.ph==='final' ? S.set.rounds : o.r, ends = o.ends||[];
+  while(S.phase!=='final'){
+    if(S.phase!=='result' && ends[S.r]) roundEnd(ends[S.r]);
+    if(S.phase!=='result' || goal<=S.r) return;
+    nextRound(S.r+1);
   }
 }
 // 相手の生存確認
 setInterval(()=>{
   if(!partner) return;
   send({t:'hb'});
-  if(Date.now()-lastHb > 10000) { $('warnTxt').textContent = upCount()||LOCAL ? '相手からの通信が途切れています…（相手の画面が消えていないか確認）' : 'サーバーとの接続が切れました。再接続中…'; $('warn').classList.remove('hide'); }
+  if(Date.now()-lastHb > 10000) { $('warnTxt').textContent = upCount()||LOCAL ? '相手からの通信が途切れています…（相手がページを開き直したら「さっきの部屋にもどる」を押してもらってね）' : 'サーバーとの接続が切れました。再接続中…'; $('warn').classList.remove('hide'); }
 }, 4000);
 function fail(t){ $('bannerTxt').textContent=t; $('banner').classList.remove('hide'); }
 $('btnBannerOk').onclick = () => location.reload();
 
 function showRoom(code, st){
-  $('startBox').classList.add('hide'); $('roomBox').classList.remove('hide');
+  $('startBox').classList.add('hide'); $('backBox').classList.add('hide'); $('roomBox').classList.remove('hide');
   $('roomCode').textContent = code; $('roomStatus').textContent = st;
 }
 const myName = () => $('myName').value.trim() || (role==='host'?'ホスト':'ゲスト');
 
-$('btnHost').onclick = () => host();
+$('btnHost').onclick = () => { awake(); host(); };
 $('roundLbl').onclick = () => $('ver').onclick();
 $('ver').onclick = () => { const d=$('diag'); d.classList.toggle('hide');
   d.textContent = 'ID '+ME+' / 相手 '+(partner||'-')+'\n'+BROKERS.map((u,i)=>(clients[i]&&clients[i].connected?'○ ':'× ')+u).join('\n')+'\nエラー:\n'+(errs.join('\n')||'なし'); };
-$('btnJoin').onclick = () => { const c=$('joinCode').value.replace(/\D/g,''); if(c.length===4) join(c); else $('joinCode').focus(); };
+$('btnJoin').onclick = () => { const c=$('joinCode').value.replace(/\D/g,''); if(c.length===4){ awake(); join(c); } else $('joinCode').focus(); };
 
 /* ---------- ゲーム状態 ---------- */
 const S = window.__S = { names:{host:'',guest:''}, set:null, r:0, sc:{host:0,guest:0}, used:new Set(), gal:[], phase:'lobby',
-  ans:null, len:0, limit:90, t0:0, timer:null, hint1:'', ended:false };
+  ans:null, len:0, limit:90, t0:0, timer:null, hint1:'', ended:false, ends:[], aid:'' };
 const other = r => r==='host'?'guest':'host';
 const drawerOf = r => r%2===0 ? 'host' : 'guest';
 const iDraw = () => drawerOf(S.r)===role;
@@ -383,15 +459,24 @@ function onMsg(m){
   switch(m.t){
     case 'hello': // host が受ける
       if(role!=='host') return;
-      connected=true; S.names.guest=m.name; S.names.host=myName();
-      send({t:'welcome', name:myName()});
+      connected=true; if(!S.set){ S.names.guest=m.name; S.names.host=myName(); }
+      send({t:'welcome', to:partner, key:myKey, name:myName()}); save();
       $('roomStatus').textContent = m.name+' さんが入りました！';
       $('setBox').classList.remove('hide'); $('setWho').textContent='';
       break;
     case 'welcome':
-      connected=true; S.names.host=m.name; S.names.guest=myName();
+      connected=true; if(!S.set){ S.names.host=m.name; S.names.guest=myName(); } save();
       $('roomStatus').textContent = m.name+' さんの部屋に入りました。スタートを待ってね';
       break;
+    case 'rejoin': send({t:'resume', to:partner, key:myKey, name:myName()}); // 続けて下も実行
+    case 'resume':
+      connected=true;
+      if(!S.set){
+        S.names[other(role)]=m.name; S.names[role]=myName();
+        if(role==='host') $('setBox').classList.remove('hide');
+        $('roomStatus').textContent = m.name+' さんとまたつながりました！'+(role==='guest'?'スタートを待ってね':'');
+      }
+      save(); break;
     case 'start': if(!S.set || S.set.gid!==m.set.gid) startGame(m.set); break;
     case 'st': reconcile(m); break;
     case 'need': if(iDraw() && m.r===S.r && S.phase==='draw') send({t:'dsync', r:S.r, ops}); break;
@@ -417,21 +502,26 @@ function pool(){
   return m.words.concat(S.set.extra||[]);
 }
 function startGame(set){
-  S.set=set; S.names=set.names; S.r=0; S.sc={host:0,guest:0}; S.used=new Set(); S.gal=[]; S.limit=set.time;
+  S.set=set; S.names=set.names; S.r=0; S.sc={host:0,guest:0}; S.used=new Set(); S.gal=[]; S.ends=[]; S.limit=set.time;
   $('lobby').classList.add('hide'); $('game').classList.remove('hide');
   $('mFinal').classList.add('hide');
   startRound();
 }
 function startRound(){
-  S.phase='pick'; S.ans=null; S.len=0; S.hint1=''; S.ended=false;
+  S.phase='pick'; S.ans=null; S.len=0; S.hint1=''; S.aid=''; S.ended=false; S.showLen=false;
+  ops.length=0; cur=null; buf=[]; rcur=null; redraw();
+  roundUI(); save();
+}
+function roundUI(){
   clearInterval(S.timer); $('timerBar').style.width='100%'; $('timer').classList.remove('low');
-  ops.length=0; redraw(); $('log').innerHTML='';
-  $('mResult').classList.add('hide');
+  $('log').innerHTML='';
+  $('mResult').classList.add('hide'); $('mPick').classList.add('hide');
   $('roundLbl').textContent = `${S.r+1} / ${S.set.rounds}`;
   renderScores();
   const d = iDraw();
+  $('game').classList.toggle('draw', d);
   $('drawUI').classList.toggle('hide', !d); $('guessUI').classList.toggle('hide', d); $('btnPass').classList.toggle('hide', !d);
-  if(d){ $('topic').innerHTML='お題をえらんでね'; showPicks(); }
+  if(d){ $('topic').innerHTML='お題をえらんでね'; if(S.phase==='pick') showPicks(); }
   else { $('topic').innerHTML = `<small>${esc(S.names[other(role)])} さんがお題をえらんでいます…</small>`; }
 }
 function showPicks(){
@@ -451,14 +541,16 @@ $('btnFree').onclick = () => {
 function choose(w){
   $('mPick').classList.add('hide');
   S.ans=w; const rd = reading(w); S.len=[...rd].length;
-  const m = {t:'go', r:S.r, len:S.len, free:!!w.free};
+  const m = {t:'go', r:S.r, aid:newKey(), len:S.len, free:!!w.free};
   send(m); roundGo(m);
 }
 function roundGo(m){
-  if(m.r!==S.r || S.phase==='draw' || S.phase==='result') return;
-  S.phase='draw'; S.len=m.len; S.t0=Date.now()-(m.el||0)*1000; S.free=m.free; if(m.h) S.hint1=m.h;
+  if(m.r!==S.r || S.phase==='result' || S.phase==='final' || (S.phase==='draw' && m.aid===S.aid)) return;
+  if(S.phase==='draw') S.hint1='';
+  S.phase='draw'; S.aid=m.aid; S.len=Math.min(40, +m.len||0); S.t0=Date.now()-(m.el||0)*1000; S.free=m.free; if(m.h) S.hint1=m.h;
   renderTopic();
   clearInterval(S.timer); S.timer=setInterval(tick, 250);
+  save();
   if(!iDraw()) setTimeout(()=>$('guessIn').focus(), 50);
 }
 function renderTopic(){
@@ -495,23 +587,29 @@ function addLog(text, ok, mine){
   if(mine && !ok){ const b=document.createElement('button'); b.textContent='正解にする'; b.onclick=()=>{ if(S.phase==='draw'){ send({t:'glog',text:text+'（正解に）',ok:true}); finish(true);} }; d.appendChild(b); }
   $('log').prepend(d);
 }
-$('btnPass').onclick = () => { if(S.phase==='draw') finish(false); };
-function finish(ok){
+$('btnPass').onclick = () => { if(S.phase==='draw') finish(false, true); };
+function finish(ok, gave){
   if(S.ended) return; S.ended=true;
   const el=(Date.now()-S.t0)/1000, rem=Math.max(0,S.limit-el);
   const gp = ok ? Math.round(30 + 70*rem/S.limit) : 0, dp = ok ? Math.round(gp*0.6) : 0;
-  const m={t:'end', r:S.r, ok, ans:S.ans.disp, gp, dp, sec:Math.round(el)};
-  S.lastEnd=m; send(m); roundEnd(m);
+  const m={t:'end', r:S.r, ok, gave:!!gave, ans:S.ans.disp, gp, dp, sec:Math.round(el)};
+  send(m); roundEnd(m);
 }
 function roundEnd(m){
   if(m.r!==S.r || S.phase==='result' || S.phase==='final') return;
-  S.phase='result'; clearInterval(S.timer);
+  S.phase='result'; S.ends[S.r]=m; clearInterval(S.timer);
   const dr=drawerOf(S.r), gu=other(dr);
   S.sc[gu]+=m.gp; S.sc[dr]+=m.dp; S.used.add(m.ans);
   const img = cv.toDataURL('image/png');
   S.gal.push({ans:m.ans, img, by:S.names[dr], ok:m.ok});
+  store.set('gal', {gid:S.set.gid, g:S.gal});
+  showResult(m); save();
+}
+function showResult(m){
+  const dr=drawerOf(S.r), gu=other(dr), img=(S.gal[S.r]||{}).img||'';
+  $('mPick').classList.add('hide');
   renderScores();
-  $('resHead').textContent = m.ok ? `🎉 ${S.names[gu]} さん正解！（${m.sec}秒）` : 'ざんねん…時間切れ';
+  $('resHead').textContent = m.ok ? `🎉 ${S.names[gu]} さん正解！（${m.sec}秒）` : m.gave ? 'ギブアップ！こたえは…' : 'ざんねん…時間切れ';
   $('resAns').textContent = m.ans;
   $('resImg').src = img;
   $('resPts').textContent = m.ok ? `${S.names[gu]} +${m.gp}　/　${S.names[dr]}（描いた人） +${m.dp}` : '今回は0点';
@@ -532,6 +630,7 @@ function final(){
   $('gal').innerHTML = S.gal.map((x,i)=>`<figure><img src="${x.img}" alt=""><figcaption>${x.ok?'⭕':'❌'} ${esc(x.ans)}<br><small>by ${esc(x.by)}</small></figcaption></figure>`).join('');
   $('btnAgain').classList.toggle('hide', role!=='host');
   $('mFinal').classList.remove('hide');
+  save();
 }
 $('btnAgain').onclick = () => { const set={...S.set, gid:Date.now()+''}; send({t:'start', set}); startGame(set); };
 function renderScores(){
@@ -627,7 +726,7 @@ cv.addEventListener('pointerdown', e => {
   send({t:'dbeg', id:cur.id, k:cur.k, c:cur.c, w:cur.w, seed:cur.seed, p});
 });
 cv.addEventListener('pointermove', e => {
-  if(!cur) return; e.preventDefault();
+  if(!cur || S.phase!=='draw') return; e.preventDefault();
   const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   for(const ev of evs){
     const p=pos(ev), l=cur.p[cur.p.length-1];
@@ -637,7 +736,7 @@ cv.addEventListener('pointermove', e => {
   }
   if(cur.k==='marker'){ ctx.putImageData(snap,0,0); drawMarkerWhole(cur); }
 });
-const endStroke = () => { if(!cur) return; flush(); send({t:'dend', id:cur.id}); cur=null; snap=null; };
+const endStroke = () => { if(!cur) return; flush(); send({t:'dend', id:cur.id}); cur=null; snap=null; save(); };
 cv.addEventListener('pointerup', endStroke); cv.addEventListener('pointercancel', endStroke);
 function flush(){ if(cur && buf.length){ send({t:'dpts', id:cur.id, p:buf}); buf=[]; } }
 setInterval(flush, 120);
